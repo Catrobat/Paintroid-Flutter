@@ -142,7 +142,7 @@ void main() {
           'width': 800,
           'height': 600,
         },
-        commands: [legacyCmd2, legacyCmd1],
+        commands: [legacyCmd1, legacyCmd2],
       );
 
       final image = LegacyModelTransformer.transform(model);
@@ -220,7 +220,7 @@ void main() {
           'width': 800,
           'height': 600,
         },
-        commands: [legacyCut, legacyClipboard],
+        commands: [legacyClipboard, legacyCut],
       );
 
       final image = LegacyModelTransformer.transform(model);
@@ -380,11 +380,11 @@ void main() {
             'height': 200,
           },
           commands: [
-            legacyResize,
-            legacyCrop,
-            legacyFlip,
-            legacyRotate,
             legacyPathCmd,
+            legacyRotate,
+            legacyFlip,
+            legacyCrop,
+            legacyResize,
           ],
         );
 
@@ -410,8 +410,8 @@ void main() {
             'height': 100,
           },
           commands: [
-            {'type': 'ResetCommand'},
             legacyPathCmd,
+            {'type': 'ResetCommand'},
           ],
         );
         final imageReset = LegacyModelTransformer.transform(modelReset);

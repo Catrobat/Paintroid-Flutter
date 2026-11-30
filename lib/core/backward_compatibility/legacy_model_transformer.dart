@@ -277,6 +277,31 @@ class LegacyModelTransformer {
           );
           break;
 
+        case 'SmudgePathCommand':
+          final pointPath = legacyCmd['pointPath'] as List<dynamic>;
+          final path = PathWithActionHistory();
+          bool first = true;
+          for (final pt in pointPath) {
+            if (pt is LegacyPointF) {
+              if (first) {
+                path.moveTo(pt.x, pt.y);
+                first = false;
+              } else {
+                path.lineTo(pt.x, pt.y);
+              }
+            }
+          }
+          final smudgePaint = Paint()
+            ..color = Colors.black
+            ..strokeWidth = 10.0
+            ..style = PaintingStyle.stroke;
+          commands.add(PathCommand(path, smudgePaint));
+          break;
+
+        case 'FillCommand':
+        case 'ClippingCommand':
+          break;
+
         case 'AddEmptyLayerCommand':
         case 'SelectLayerCommand':
         case 'RemoveLayerCommand':
@@ -380,7 +405,7 @@ class LegacyModelTransformer {
     }
 
     // 2. Map all native commands
-    for (final legacyCmd in model.commands.toList().reversed) {
+    for (final legacyCmd in model.commands) {
       processCommand(legacyCmd);
     }
 
