@@ -9,6 +9,7 @@ import 'package:paintroid/core/commands/command_implementation/graphic/smudge_co
 import 'package:paintroid/core/providers/state/paint_provider.dart';
 import 'package:paintroid/core/tools/tool_data.dart';
 import 'package:paintroid/core/utils/color_utils.dart';
+import 'package:paintroid/ui/pages/workspace_page/components/drawing_surface/canvas_painter.dart';
 
 import '../utils/test_utils.dart';
 
@@ -32,10 +33,23 @@ void main() {
     await UIInteraction.tapAt(CanvasPosition.center);
     UIInteraction.setColor(Colors.blue);
     await UIInteraction.tapAt(
-      Offset(CanvasPosition.center.dx + 40, CanvasPosition.center.dy),
+      Offset(CanvasPosition.center.dx + 8, CanvasPosition.center.dy),
     );
-    final targetX = CanvasPosition.centerX + 80;
-    final targetY = CanvasPosition.centerY;
+    final canvasBox =
+        tester.renderObject(find.byType(CanvasPainter)) as RenderBox;
+    final blueCanvasPosition = canvasBox.globalToLocal(
+      CanvasPosition.center + const Offset(8, 0),
+    );
+    final targetPosition = canvasBox.globalToLocal(
+      CanvasPosition.center + const Offset(18, 0),
+    );
+    final targetX = targetPosition.dx.round();
+    final targetY = targetPosition.dy.round();
+    final bluePixel = await UIInteraction.getPixelColor(
+      blueCanvasPosition.dx.round(),
+      blueCanvasPosition.dy.round(),
+    );
+    expect(bluePixel.b, greaterThan(bluePixel.r));
     expect(
       (await UIInteraction.getPixelColor(targetX, targetY)).toValue(),
       Colors.transparent.toValue(),
@@ -44,7 +58,7 @@ void main() {
     await UIInteraction.selectTool(ToolData.SMUDGE.name);
     await UIInteraction.dragFromTo(
       CanvasPosition.center,
-      Offset(CanvasPosition.center.dx + 80, CanvasPosition.center.dy),
+      Offset(CanvasPosition.center.dx + 18, CanvasPosition.center.dy),
       steps: 8,
     );
 

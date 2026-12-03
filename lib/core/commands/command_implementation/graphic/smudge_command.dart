@@ -23,6 +23,8 @@ class SmudgeCommand extends GraphicCommand {
   ui.Image? _previewImage;
   Uint8List? _sourcePixels;
   Uint8List? _workingPixels;
+  Uint8List? _smudgeBuffer;
+  int _smudgeBufferSize = 0;
   int _imageWidth = 0;
   int _imageHeight = 0;
   double _distanceAlongStroke = 0;
@@ -46,6 +48,7 @@ class SmudgeCommand extends GraphicCommand {
     _resetWorkingPixels();
     if (points.isNotEmpty) {
       _lastAppliedPoint = points.first;
+      _initializeSmudgeBuffer(points.first);
       for (var index = 1; index < points.length; index++) {
         _applySegment(points[index - 1], points[index]);
       }
@@ -59,6 +62,9 @@ class SmudgeCommand extends GraphicCommand {
     await _decodeSourceImage();
     _resetWorkingPixels();
     _lastAppliedPoint = points.isEmpty ? null : points.last;
+    if (_lastAppliedPoint case final point?) {
+      _initializeSmudgeBuffer(point);
+    }
   }
 
   Future<void> addPoint(ui.Offset point) async {
@@ -128,8 +134,37 @@ class SmudgeCommand extends GraphicCommand {
     _distanceAlongStroke = 0;
   }
 
+  void _initializeSmudgeBuffer(ui.Offset center) {
+    final pixels = _workingPixels!;
+    _smudgeBufferSize = paint.strokeWidth.clamp(1.0, 100.0).ceil();
+    final buffer = Uint8List(_smudgeBufferSize * _smudgeBufferSize * 4);
+    final halfSize = _smudgeBufferSize / 2;
+    var bufferIndex = 0;
+
+    for (var y = 0; y < _smudgeBufferSize; y++) {
+      final sourceY = (center.dy + y + 0.5 - halfSize).floor().clamp(
+        0,
+        _imageHeight - 1,
+      );
+      for (var x = 0; x < _smudgeBufferSize; x++) {
+        final sourceX = (center.dx + x + 0.5 - halfSize).floor().clamp(
+          0,
+          _imageWidth - 1,
+        );
+        final sourceIndex = (sourceY * _imageWidth + sourceX) * 4;
+        buffer[bufferIndex++] = pixels[sourceIndex];
+        buffer[bufferIndex++] = pixels[sourceIndex + 1];
+        buffer[bufferIndex++] = pixels[sourceIndex + 2];
+        buffer[bufferIndex++] = pixels[sourceIndex + 3];
+      }
+    }
+    _smudgeBuffer = buffer;
+  }
+
   void _releaseWorkingPixels() {
     _workingPixels = null;
+    _smudgeBuffer = null;
+    _smudgeBufferSize = 0;
     _lastAppliedPoint = null;
     _distanceAlongStroke = 0;
   }
@@ -159,26 +194,21 @@ class SmudgeCommand extends GraphicCommand {
       );
       final stepSize = math.max(0.5, stampWidth * 0.12);
       final step = math.min(stepSize, segmentDistance - segmentProgress);
-      final sourceCenter = start + delta * (segmentProgress / segmentDistance);
       final nextProgress = segmentProgress + step;
       final targetCenter = start + delta * (nextProgress / segmentDistance);
       final stampFade = (1 - (_distanceAlongStroke + step / 2) / fadeDistance)
           .clamp(0.0, 1.0)
           .toDouble();
 
-      _smudgeDab(sourceCenter, targetCenter, stampWidth, stampFade);
+      _smudgeDab(targetCenter, stampWidth, stampFade);
       segmentProgress = nextProgress;
       _distanceAlongStroke += step;
     }
   }
 
-  void _smudgeDab(
-    ui.Offset sourceCenter,
-    ui.Offset targetCenter,
-    double stampWidth,
-    double fade,
-  ) {
+  void _smudgeDab(ui.Offset targetCenter, double stampWidth, double fade) {
     final pixels = _workingPixels!;
+    final smudgeBuffer = _smudgeBuffer!;
     final radius = stampWidth / 2;
     final left = math.max(0, (targetCenter.dx - radius - 1).floor());
     final top = math.max(0, (targetCenter.dy - radius - 1).floor());
@@ -192,31 +222,6 @@ class SmudgeCommand extends GraphicCommand {
     );
     if (left > right || top > bottom) return;
 
-    final regionWidth = right - left + 1;
-    final samplePixels = Uint8List(regionWidth * (bottom - top + 1) * 4);
-    var sampleIndex = 0;
-
-    for (var y = top; y <= bottom; y++) {
-      final offsetY = y + 0.5 - targetCenter.dy;
-      for (var x = left; x <= right; x++) {
-        final offsetX = x + 0.5 - targetCenter.dx;
-        final sourceX = (sourceCenter.dx + offsetX).floor().clamp(
-          0,
-          _imageWidth - 1,
-        );
-        final sourceY = (sourceCenter.dy + offsetY).floor().clamp(
-          0,
-          _imageHeight - 1,
-        );
-        final sourceIndex = (sourceY * _imageWidth + sourceX) * 4;
-        samplePixels[sampleIndex++] = pixels[sourceIndex];
-        samplePixels[sampleIndex++] = pixels[sourceIndex + 1];
-        samplePixels[sampleIndex++] = pixels[sourceIndex + 2];
-        samplePixels[sampleIndex++] = pixels[sourceIndex + 3];
-      }
-    }
-
-    sampleIndex = 0;
     for (var y = top; y <= bottom; y++) {
       final offsetY = y + 0.5 - targetCenter.dy;
       for (var x = left; x <= right; x++) {
@@ -224,13 +229,24 @@ class SmudgeCommand extends GraphicCommand {
         final coverage = _brushCoverage(offsetX, offsetY, radius);
         final mix = 0.78 * fade * coverage;
         final targetIndex = (y * _imageWidth + x) * 4;
+        final bufferX = (offsetX + _smudgeBufferSize / 2).floor().clamp(
+          0,
+          _smudgeBufferSize - 1,
+        );
+        final bufferY = (offsetY + _smudgeBufferSize / 2).floor().clamp(
+          0,
+          _smudgeBufferSize - 1,
+        );
+        final bufferIndex = (bufferY * _smudgeBufferSize + bufferX) * 4;
+        final pickup = 0.04 * fade * coverage;
         for (var channel = 0; channel < 4; channel++) {
           final target = pixels[targetIndex + channel];
-          final source = samplePixels[sampleIndex + channel];
+          final source = smudgeBuffer[bufferIndex + channel];
           pixels[targetIndex + channel] = (target + (source - target) * mix)
               .round();
+          smudgeBuffer[bufferIndex + channel] =
+              (source + (target - source) * pickup).round();
         }
-        sampleIndex += 4;
       }
     }
   }
