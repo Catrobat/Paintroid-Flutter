@@ -16,6 +16,7 @@ import 'package:paintroid/core/tools/line_tool/vertex_stack.dart';
 import 'package:paintroid/core/tools/tool_data.dart';
 import 'package:paintroid/core/commands/command_implementation/graphic/spray_command.dart';
 import 'package:paintroid/core/commands/command_implementation/graphic/color_changed_command.dart';
+import 'package:paintroid/core/commands/command_implementation/graphic/smudge_command.dart';
 
 enum ActionType { UNDO, REDO }
 
@@ -133,6 +134,8 @@ class CommandManager {
       return ToolData.TEXT;
     } else if (command.runtimeType == SprayCommand) {
       return ToolData.SPRAY;
+    } else if (command.runtimeType == SmudgeCommand) {
+      return ToolData.SMUDGE;
     } else if (command.runtimeType == StarShapeCommand) {
       return ToolData.SHAPES;
     } else if (command.runtimeType == HeartShapeCommand) {

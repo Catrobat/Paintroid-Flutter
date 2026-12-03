@@ -13,6 +13,7 @@ import 'package:paintroid/core/commands/command_implementation/graphic/shape/hea
 import 'package:paintroid/core/commands/command_implementation/graphic/shape/square_shape_command.dart';
 import 'package:paintroid/core/commands/command_implementation/graphic/shape/star_shape_command.dart';
 import 'package:paintroid/core/commands/command_implementation/graphic/spray_command.dart';
+import 'package:paintroid/core/commands/command_implementation/graphic/smudge_command.dart';
 import 'package:paintroid/core/commands/command_implementation/graphic/color_changed_command.dart';
 import 'package:paintroid/core/commands/path_with_action_history.dart';
 import 'package:paintroid/core/enums/shape_style.dart';
@@ -146,6 +147,21 @@ class CommandFactory {
   SprayCommand createSprayCommand(List<Offset> points, Paint paint) {
     return SprayCommand(points, paint);
   }
+
+  SmudgeCommand createSmudgeCommand(
+    Uint8List sourceImageData,
+    List<Offset> points,
+    Paint paint, {
+    required double pressure,
+    required double drag,
+  }) =>
+      SmudgeCommand(
+        sourceImageData,
+        points,
+        paint,
+        pressure: pressure,
+        drag: drag,
+      );
 
   DeleteRegionCommand createDeleteRegionCommand(
     ui.Rect region,

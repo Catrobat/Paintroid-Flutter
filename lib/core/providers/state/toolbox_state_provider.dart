@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui';
 
 import 'package:paintroid/core/commands/command_manager/command_manager_provider.dart';
@@ -14,10 +15,12 @@ import 'package:paintroid/core/providers/object/tools/pipette_tool_provider.dart
 import 'package:paintroid/core/providers/object/tools/shapes_tool_provider.dart';
 import 'package:paintroid/core/providers/object/tools/text_tool_provider.dart';
 import 'package:paintroid/core/providers/object/tools/watercolor_tool_provider.dart';
+import 'package:paintroid/core/providers/object/tools/smudge_tool_provider.dart';
 import 'package:paintroid/core/providers/state/paint_provider.dart';
 import 'package:paintroid/core/providers/state/spray_tool_provider.dart';
 import 'package:paintroid/core/providers/state/toolbox_state_data.dart';
 import 'package:paintroid/core/tools/implementation/spray_tool.dart';
+import 'package:paintroid/core/tools/implementation/smudge_tool.dart';
 import 'package:paintroid/core/tools/tool_data.dart';
 import 'package:paintroid/ui/utils/toast_utils.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -26,6 +29,8 @@ part 'toolbox_state_provider.g.dart';
 
 @riverpod
 class ToolBoxStateProvider extends _$ToolBoxStateProvider {
+  Future<void>? _pendingToolEvents;
+
   @override
   ToolBoxStateData build() {
     return ToolBoxStateData(
@@ -34,25 +39,50 @@ class ToolBoxStateProvider extends _$ToolBoxStateProvider {
     );
   }
 
-  void didTapDown(Offset position) {
-    if (state.currentTool.type != ToolType.SHAPES) {
+  Future<void> didTapDown(Offset position) {
+    final tool = state.currentTool;
+    if (tool is! SmudgeTool && tool.type != ToolType.SHAPES) {
       ref.read(commandManagerProvider).clearRedoStack();
     }
-    state.currentTool.onDown(position, ref.read(paintProvider));
-    state = state.copyWith(isDown: true);
+    final down = Future<void>.sync(
+      () async => await tool.onDown(position, ref.read(paintProvider)),
+    );
+    _pendingToolEvents = down.then((_) {
+      state = state.copyWith(isDown: true);
+    });
+    return _pendingToolEvents!;
   }
 
-  void didDrag(Offset position) =>
-      state.currentTool.onDrag(position, ref.read(paintProvider));
+  Future<void> didDrag(Offset position) {
+    final tool = state.currentTool;
+    final pendingEvents = _pendingToolEvents;
+    if (pendingEvents == null) {
+      final drag = tool.onDrag(position, ref.read(paintProvider));
+      if (drag is Future<void>) {
+        _pendingToolEvents = drag;
+        return drag;
+      }
+      return Future.value();
+    }
 
-  void didTapUp(Offset position) {
-    state.currentTool.onUp(position, ref.read(paintProvider));
+    _pendingToolEvents = pendingEvents.then(
+      (_) async => await tool.onDrag(position, ref.read(paintProvider)),
+    );
+    return _pendingToolEvents!;
+  }
+
+  Future<void> didTapUp(Offset position) async {
+    await _pendingToolEvents;
+    await state.currentTool.onUp(position, ref.read(paintProvider));
     state = state.copyWith(isDown: false);
+    _pendingToolEvents = null;
   }
 
-  void didSwitchToZooming() {
+  Future<void> didSwitchToZooming() async {
+    await _pendingToolEvents;
     state.currentTool.onCancel();
     state = state.copyWith(isDown: false);
+    _pendingToolEvents = null;
   }
 
   void switchTool(ToolData data) {
@@ -66,6 +96,9 @@ class ToolBoxStateProvider extends _$ToolBoxStateProvider {
         break;
       case ToolType.WATERCOLOR:
         state = state.copyWith(currentTool: ref.read(watercolorToolProvider));
+        break;
+      case ToolType.SMUDGE:
+        state = state.copyWith(currentTool: ref.read(smudgeToolProvider));
         break;
       case ToolType.HAND:
         state = state.copyWith(currentTool: ref.read(handToolProvider));
