@@ -18,14 +18,17 @@ import 'package:paintroid/ui/pages/workspace_page/components/drawing_surface/can
 
 import '../utils/test_utils.dart';
 
-class _FailOnceGraphicCommand extends GraphicCommand {
-  _FailOnceGraphicCommand() : super(Paint());
+class _FailingGraphicCommand extends GraphicCommand {
+  _FailingGraphicCommand(this.failures) : super(Paint());
 
+  final int failures;
   var callCount = 0;
 
   @override
   void call(ui.Canvas canvas) {
-    if (callCount++ == 0) throw StateError('Expected first-call failure.');
+    if (callCount++ < failures) {
+      throw StateError('Expected render failure.');
+    }
   }
 
   @override
@@ -170,7 +173,7 @@ void main() {
     await actionAfterFailedDrag;
     expect(wasDownAfterFailedDrag, isFalse);
 
-    final ownerDown = toolBox.didTapDown(toCanvas(const Offset(10, 0)));
+    await toolBox.didTapDown(toCanvas(const Offset(10, 0)));
     final commandCountBeforeOwnerTest = commandManager.undoStack.length;
     toolBox.switchTool(ToolData.BRUSH);
     final ownerDrag = toolBox.didDrag(toCanvas(const Offset(30, 0)));
@@ -178,11 +181,22 @@ void main() {
       toCanvas(const Offset(30, 0)),
       afterUp: (_) => cacheAfterStroke(),
     );
-    await Future.wait([ownerDown, ownerDrag, ownerUp]);
+    await Future.wait([ownerDrag, ownerUp]);
     expect(
       commandManager.undoStack,
       hasLength(commandCountBeforeOwnerTest + 1),
     );
+    expect(commandManager.undoStack.last, isA<SmudgeCommand>());
+
+    toolBox.switchTool(ToolData.SMUDGE);
+    final earlierAction = toolBox.runAfterPendingToolEvents(() async {});
+    final queuedDown = toolBox.didTapDown(toCanvas(const Offset(10, 0)));
+    final queuedDrag = toolBox.didDrag(toCanvas(const Offset(30, 0)));
+    final queuedUp = toolBox.didTapUp(
+      toCanvas(const Offset(30, 0)),
+      afterUp: (_) => cacheAfterStroke(),
+    );
+    await Future.wait([earlierAction, queuedDown, queuedDrag, queuedUp]);
     expect(commandManager.undoStack.last, isA<SmudgeCommand>());
 
     final canvasStateNotifier = container.read(canvasStateProvider.notifier);
@@ -212,17 +226,34 @@ void main() {
       isTrue,
     );
 
-    final failOnceCommand = _FailOnceGraphicCommand();
+    final failOnceCommand = _FailingGraphicCommand(1);
     commandManager.addGraphicCommand(failOnceCommand);
+    await canvasStateNotifier.updateCachedImage();
+    expect(failOnceCommand.callCount, 2);
+
+    commandManager.removeGraphicCommand(failOnceCommand);
+    final failTwiceCommand = _FailingGraphicCommand(2);
+    commandManager.addGraphicCommand(failTwiceCommand);
     await expectLater(
       canvasStateNotifier.updateCachedImage(),
       throwsStateError,
     );
     await canvasStateNotifier.waitForCachedImageUpdate();
-    expect(failOnceCommand.callCount, 2);
+    expect(failTwiceCommand.callCount, 3);
     expect(container.read(canvasStateProvider).isCachingCommand, isFalse);
-    commandManager.removeGraphicCommand(failOnceCommand);
+    commandManager.removeGraphicCommand(failTwiceCommand);
     await canvasStateNotifier.resetCanvasWithExistingCommands();
+
+    final failUntilDiscarded = _FailingGraphicCommand(100);
+    commandManager.addGraphicCommand(failUntilDiscarded);
+    await expectLater(
+      canvasStateNotifier.updateCachedImage(),
+      throwsStateError,
+    );
+    expect(failUntilDiscarded.callCount, 2);
+    await canvasStateNotifier.resetCanvasWithNewCommands([]);
+    expect(failUntilDiscarded.callCount, 2);
+    expect(commandManager.undoStack, isEmpty);
   });
 
   testWidgets('Smudge drags color and supports one-step undo and redo', (

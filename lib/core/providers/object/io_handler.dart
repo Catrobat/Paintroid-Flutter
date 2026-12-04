@@ -60,40 +60,42 @@ class IOHandler {
   }
 
   Future<bool> saveProject(BuildContext context) async {
-    ImageMetaData? imageData;
-
-    final project = ref.read(
+    final projectAtRequest = ref.read(
       workspaceStateProvider.select((state) => state.loadedProject),
     );
-
-    if (project == null || project.name == '') {
-      imageData = await showSaveImageDialog(context, true);
-    } else {
-      imageData = CatrobatImageMetaData(project.name);
-    }
-
-    if (imageData == null) {
-      return false;
-    }
-
-    final catrobatImageData = imageData as CatrobatImageMetaData;
-
-    final db = await ref.read(ProjectDatabase.provider.future);
-    if (!context.mounted) return false;
-
-    if ((project == null || project.name == '') &&
-        !await _checkIfFileExistsAndConfirmOverwrite(
-          context,
-          catrobatImageData,
-          db,
-        )) {
-      return false;
-    }
-
-    final workspaceStateNotifier = ref.read(workspaceStateProvider.notifier);
     var saved = false;
     await ref.read(toolBoxStateProvider.notifier).runAfterPendingToolEvents(
       () async {
+        if (!context.mounted) return;
+        final project = ref.read(
+          workspaceStateProvider.select((state) => state.loadedProject),
+        );
+        if (!identical(project, projectAtRequest)) {
+          ToastUtils.showShortToast(
+            message: 'Project changed before saving. Please try again.',
+          );
+          return;
+        }
+        final ImageMetaData? imageData = project == null || project.name == ''
+            ? await showSaveImageDialog(context, true)
+            : CatrobatImageMetaData(project.name);
+        if (imageData == null || !context.mounted) return;
+
+        final catrobatImageData = imageData as CatrobatImageMetaData;
+        final db = await ref.read(ProjectDatabase.provider.future);
+        if (!context.mounted) return;
+        if ((project == null || project.name == '') &&
+            !await _checkIfFileExistsAndConfirmOverwrite(
+              context,
+              catrobatImageData,
+              db,
+            )) {
+          return;
+        }
+
+        final workspaceStateNotifier = ref.read(
+          workspaceStateProvider.notifier,
+        );
         final savedProject = await workspaceStateNotifier.performIOTask(
           () => _saveAsCatrobatImage(catrobatImageData, true),
         );

@@ -30,14 +30,19 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'toolbox_state_provider.g.dart';
 
+class _StrokeSession {
+  Tool? tool;
+  Object? failure;
+  StackTrace? failureStack;
+  bool active = false;
+  bool cancelled = false;
+}
+
 @riverpod
 class ToolBoxStateProvider extends _$ToolBoxStateProvider {
   Future<void>? _pendingToolEvents;
-  Tool? _activeTool;
-  Tool? _strokeOwner;
-  bool _strokeActive = false;
-  Object? _strokeFailure;
-  StackTrace? _strokeFailureStack;
+  _StrokeSession? _admittedStroke;
+  _StrokeSession? _activeStroke;
 
   @override
   ToolBoxStateData build() {
@@ -48,46 +53,41 @@ class ToolBoxStateProvider extends _$ToolBoxStateProvider {
   }
 
   Future<void> didTapDown(Offset position) {
-    final tool = state.currentTool;
-    _strokeOwner = tool;
-    final beginStroke = () async {
+    final session = _StrokeSession();
+    _admittedStroke = session;
+    return _enqueueToolEvent(() async {
+      final tool = state.currentTool;
+      session.tool = tool;
       try {
         await ref.read(canvasStateProvider.notifier).waitForCachedImageUpdate();
-      } catch (_) {
-        if (identical(_strokeOwner, tool)) _strokeOwner = null;
-        state = state.copyWith(isDown: false);
-        rethrow;
+        if (tool is! SmudgeTool && tool.type != ToolType.SHAPES) {
+          ref.read(commandManagerProvider).clearRedoStack();
+        }
+        session.active = true;
+        _activeStroke = session;
+        await tool.onDown(position, ref.read(paintProvider));
+        if (identical(_activeStroke, session)) {
+          state = state.copyWith(isDown: true);
+        }
+      } catch (error, stackTrace) {
+        _recordStrokeFailure(session, error, stackTrace);
+        _cancelAfterFailure(session, error, stackTrace);
+        Error.throwWithStackTrace(error, stackTrace);
       }
-      if (tool is! SmudgeTool && tool.type != ToolType.SHAPES) {
-        ref.read(commandManagerProvider).clearRedoStack();
-      }
-      _strokeFailure = null;
-      _strokeFailureStack = null;
-      _activeTool = tool;
-      _strokeActive = true;
-      await tool.onDown(position, ref.read(paintProvider));
-      state = state.copyWith(isDown: true);
-    };
-    final pending = _pendingToolEvents;
-    final down = (pending ?? Future<void>.value()).then<void>(
-      (_) => beginStroke(),
-      onError: (Object _, StackTrace __) async {
-        final previousTool = _activeTool;
-        if (previousTool != null) _cancelActiveStroke(previousTool);
-        _activeTool = null;
-        state = state.copyWith(isDown: false);
-        await beginStroke();
-      },
-    );
-    _pendingToolEvents = down;
-    return down;
+    }, session: session);
   }
 
   Future<void> didDrag(Offset position) {
-    final tool = _strokeOwner ?? _activeTool;
-    if (tool == null) return Future<void>.value();
+    final session = _admittedStroke;
+    if (session == null) return Future<void>.value();
     return _enqueueToolEvent(
-      () async => await tool.onDrag(position, ref.read(paintProvider)),
+      () async {
+        final tool = session.tool;
+        if (session.cancelled || tool == null) return;
+        await tool.onDrag(position, ref.read(paintProvider));
+      },
+      session: session,
+      skipFailedStroke: true,
     );
   }
 
@@ -95,131 +95,118 @@ class ToolBoxStateProvider extends _$ToolBoxStateProvider {
     Offset position, {
     Future<void> Function(Tool tool)? afterUp,
   }) {
-    final pending = _pendingToolEvents;
-    final tool = _strokeOwner ?? _activeTool ?? state.currentTool;
-    var strokeFailed = false;
+    final session = _admittedStroke;
+    if (session == null) return Future<void>.value();
+    final upEvent = _enqueueToolEvent(() async {
+      final failure = session.failure;
+      if (failure != null) {
+        _cancelAfterFailure(
+          session,
+          failure,
+          session.failureStack ?? StackTrace.current,
+        );
+        Error.throwWithStackTrace(
+          failure,
+          session.failureStack ?? StackTrace.current,
+        );
+      }
+
+      final tool = session.tool;
+      if (session.cancelled || tool == null) return;
+      try {
+        await tool.onUp(position, ref.read(paintProvider));
+        session.active = false;
+        if (identical(_activeStroke, session)) {
+          _activeStroke = null;
+          state = state.copyWith(isDown: false);
+        }
+        await afterUp?.call(tool);
+      } catch (error, stackTrace) {
+        _recordStrokeFailure(session, error, stackTrace);
+        _cancelAfterFailure(session, error, stackTrace);
+        Error.throwWithStackTrace(error, stackTrace);
+      }
+    }, session: session);
     late final Future<void> up;
-    up = (pending ?? Future<void>.value())
-        .then<void>(
-          (_) async {
-            final priorFailure = _strokeFailure;
-            if (priorFailure != null) {
-              strokeFailed = true;
-              _cancelStrokeAndRethrow(
-                tool,
-                priorFailure,
-                _strokeFailureStack ?? StackTrace.current,
-              );
-            }
-            try {
-              await tool.onUp(position, ref.read(paintProvider));
-            } catch (error, stackTrace) {
-              strokeFailed = true;
-              _cancelStrokeAndRethrow(tool, error, stackTrace);
-            }
-            _strokeActive = false;
-            await afterUp?.call(tool);
-          },
-          onError: (Object error, StackTrace stackTrace) {
-            strokeFailed = true;
-            _cancelStrokeAndRethrow(tool, error, stackTrace);
-          },
-        )
-        .whenComplete(() {
-          final isCurrentEvent = identical(_pendingToolEvents, up);
-          if (isCurrentEvent ||
-              (strokeFailed && identical(_activeTool, tool))) {
-            _strokeActive = false;
-            if (identical(_activeTool, tool)) _activeTool = null;
-            if (isCurrentEvent) {
-              if (identical(_strokeOwner, tool)) _strokeOwner = null;
-              _pendingToolEvents = null;
-            }
-            _strokeFailure = null;
-            _strokeFailureStack = null;
-            state = state.copyWith(isDown: false);
-          }
-        });
+    up = upEvent.whenComplete(() => _finishStrokeSession(session));
     _pendingToolEvents = up;
     return up;
   }
 
   Future<void> didSwitchToZooming() {
-    final pending = _pendingToolEvents;
-    final tool = _strokeOwner ?? _activeTool ?? state.currentTool;
-    late final Future<void> cancel;
-    cancel = (pending ?? Future<void>.value())
-        .then<void>(
-          (_) {
-            if (identical(_activeTool, tool)) _cancelActiveStroke(tool);
-          },
-          onError: (Object error, StackTrace stackTrace) {
-            _cancelStrokeAndRethrow(tool, error, stackTrace);
-          },
-        )
-        .whenComplete(() {
-          if (identical(_pendingToolEvents, cancel)) {
-            _strokeActive = false;
-            _activeTool = null;
-            _strokeOwner = null;
-            _pendingToolEvents = null;
-            _strokeFailure = null;
-            _strokeFailureStack = null;
-            state = state.copyWith(isDown: false);
-          }
-        });
-    _pendingToolEvents = cancel;
-    return cancel;
+    final session = _activeStroke ?? _admittedStroke;
+    final cancelEvent = _enqueueToolEvent(() async {
+      if (session != null) _cancelStroke(session);
+    });
+    return cancelEvent.whenComplete(() {
+      if (session != null) _finishStrokeSession(session);
+    });
   }
 
-  Future<void> _enqueueToolEvent(Future<void> Function() event) {
+  Future<void> _enqueueToolEvent(
+    Future<void> Function() event, {
+    _StrokeSession? session,
+    bool skipFailedStroke = false,
+  }) {
     final pending = _pendingToolEvents;
-    final next = (pending ?? Future<void>.value()).then<void>(
-      (_) => event(),
-      onError: (Object error, StackTrace stackTrace) {
-        if (_strokeActive && _strokeFailure == null) {
-          _strokeFailure = error;
-          _strokeFailureStack = stackTrace;
+    Future<void> runEvent() async {
+      if (skipFailedStroke && session?.failure != null) return;
+      try {
+        await event();
+      } catch (error, stackTrace) {
+        if (session != null) {
+          _recordStrokeFailure(session, error, stackTrace);
         }
-        return event();
-      },
+        rethrow;
+      }
+    }
+
+    final next = (pending ?? Future<void>.value()).then<void>(
+      (_) => runEvent(),
+      onError: (Object _, StackTrace __) => runEvent(),
     );
     _pendingToolEvents = next;
     return next;
   }
 
   Future<void> runAfterPendingToolEvents(Future<void> Function() action) {
+    final session = _activeStroke ?? _admittedStroke;
     return _enqueueToolEvent(() async {
-      final activeTool = _activeTool;
-      try {
-        if (activeTool != null) _cancelActiveStroke(activeTool);
-      } finally {
-        _activeTool = null;
-        _strokeOwner = null;
-        _strokeFailure = null;
-        _strokeFailureStack = null;
-        state = state.copyWith(isDown: false);
-      }
+      if (session != null) _cancelStroke(session);
       await action();
     });
   }
 
-  void _cancelActiveStroke(Tool tool) {
-    if (!_strokeActive || !identical(_activeTool, tool)) return;
+  void _recordStrokeFailure(
+    _StrokeSession session,
+    Object error,
+    StackTrace stackTrace,
+  ) {
+    if (session.failure != null) return;
+    session
+      ..failure = error
+      ..failureStack = stackTrace;
+  }
+
+  void _cancelStroke(_StrokeSession session) {
+    session.cancelled = true;
+    if (!session.active) return;
     try {
-      tool.onCancel();
+      session.tool?.onCancel();
     } finally {
-      _strokeActive = false;
+      session.active = false;
+      if (identical(_activeStroke, session)) _activeStroke = null;
+      state = state.copyWith(isDown: false);
     }
   }
 
-  Never _cancelStrokeAndRethrow(
-    Tool tool,
+  void _cancelAfterFailure(
+    _StrokeSession session,
     Object error,
     StackTrace stackTrace,
   ) {
     try {
-      if (identical(_activeTool, tool)) _cancelActiveStroke(tool);
+      _cancelStroke(session);
     } catch (cleanupError, cleanupStackTrace) {
       FlutterError.reportError(
         FlutterErrorDetails(
@@ -227,10 +214,21 @@ class ToolBoxStateProvider extends _$ToolBoxStateProvider {
           stack: cleanupStackTrace,
           library: 'paintroid',
           context: ErrorDescription('while cancelling a failed tool stroke'),
+          informationCollector: () => [
+            ErrorDescription('Original error: $error\n$stackTrace'),
+          ],
         ),
       );
     }
-    Error.throwWithStackTrace(error, stackTrace);
+  }
+
+  void _finishStrokeSession(_StrokeSession session) {
+    final wasActive = identical(_activeStroke, session);
+    if (wasActive) _activeStroke = null;
+    if (identical(_admittedStroke, session)) _admittedStroke = null;
+    if (wasActive || session.cancelled) {
+      state = state.copyWith(isDown: false);
+    }
   }
 
   void switchTool(ToolData data) {

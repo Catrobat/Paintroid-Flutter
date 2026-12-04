@@ -50,9 +50,13 @@ class _SmudgeReplayProcessor {
             4,
       );
 
-  void applyPoints(List<List<double>> points) {
+  void applyPoints(List<List<double>> points, Uint8List? initialBuffer) {
     if (points.isEmpty) return;
-    _initializeSmudgeBuffer(points.first[0], points.first[1]);
+    if (initialBuffer == null) {
+      _initializeSmudgeBuffer(points.first[0], points.first[1]);
+    } else {
+      smudgeBuffer.setRange(0, smudgeBuffer.length, initialBuffer);
+    }
     for (var index = 1; index < points.length; index++) {
       final start = points[index - 1];
       final end = points[index];
@@ -254,7 +258,14 @@ Map<String, Object> _replaySmudgeCommand(Map<String, Object> message) {
     message['drag'] as double,
     message['squareCap'] as bool,
   );
-  processor.applyPoints(message['points'] as List<List<double>>);
+  final initialBufferData = message['initialSmudgeBuffer'];
+  final initialBuffer = initialBufferData is TransferableTypedData
+      ? initialBufferData.materialize().asUint8List()
+      : null;
+  processor.applyPoints(
+    message['points'] as List<List<double>>,
+    initialBuffer,
+  );
   return {
     'workingPixels': TransferableTypedData.fromList([processor.pixels]),
     'dabRectangles': processor.dabRectangles,
@@ -274,11 +285,13 @@ class SmudgeCommand extends GraphicCommand {
   final String type;
   final int version;
   ui.Offset imageOrigin;
+  Uint8List? initialSmudgeBuffer;
 
   ui.Image? _previewImage;
   Uint8List? _sourcePixels;
   Uint8List? _workingPixels;
   Uint8List? _smudgeBuffer;
+  Uint8List? _initialSmudgeBuffer;
   int _smudgeBufferSize = 0;
   int _imageWidth = 0;
   int _imageHeight = 0;
@@ -298,6 +311,7 @@ class SmudgeCommand extends GraphicCommand {
     required this.pressure,
     required this.drag,
     this.imageOrigin = ui.Offset.zero,
+    this.initialSmudgeBuffer,
     this.type = SerializerType.SMUDGE_COMMAND,
     int? version,
   }) : version =
@@ -328,6 +342,10 @@ class SmudgeCommand extends GraphicCommand {
                     ],
                   )
                   .toList(),
+              if (initialSmudgeBuffer != null)
+                'initialSmudgeBuffer': TransferableTypedData.fromList([
+                  initialSmudgeBuffer!,
+                ]),
             },
           );
       _workingPixels = (replayResult['workingPixels'] as TransferableTypedData)
@@ -356,6 +374,8 @@ class SmudgeCommand extends GraphicCommand {
     } finally {
       _releaseWorkingPixels();
       _sourcePixels = null;
+      _initialSmudgeBuffer = null;
+      _initialSmudgeBuffer = null;
     }
   }
 
@@ -477,6 +497,7 @@ class SmudgeCommand extends GraphicCommand {
       }
     }
     _smudgeBuffer = buffer;
+    _initialSmudgeBuffer = Uint8List.fromList(buffer);
   }
 
   Future<void> _compactSourceToStroke() async {
@@ -506,7 +527,6 @@ class SmudgeCommand extends GraphicCommand {
     final bottom = bounds.bottom.ceil().clamp(top + 1, _imageHeight);
     final cropWidth = right - left;
     final cropHeight = bottom - top;
-    if (cropWidth == _imageWidth && cropHeight == _imageHeight) return;
 
     final croppedSource = _cropPixels(
       sourcePixels,
@@ -524,10 +544,14 @@ class SmudgeCommand extends GraphicCommand {
       cropWidth,
       cropHeight,
     );
+    final croppedDirtyPath = _dirtyPath.shift(
+      ui.Offset(-left.toDouble(), -top.toDouble()),
+    );
     final croppedSourceImageData = await _encodePixelsAsPng(
       croppedSource,
       cropWidth,
       cropHeight,
+      croppedDirtyPath,
     );
     final croppedPreview = await _decodePixels(
       croppedWorking,
@@ -538,12 +562,15 @@ class SmudgeCommand extends GraphicCommand {
     _previewImage?.dispose();
     _previewImage = croppedPreview;
     sourceImageData = croppedSourceImageData;
+    initialSmudgeBuffer = _initialSmudgeBuffer == null
+        ? null
+        : Uint8List.fromList(_initialSmudgeBuffer!);
     _sourcePixels = croppedSource;
     _workingPixels = croppedWorking;
     imageOrigin += ui.Offset(left.toDouble(), top.toDouble());
     _imageWidth = cropWidth;
     _imageHeight = cropHeight;
-    _dirtyPath = _dirtyPath.shift(ui.Offset(-left.toDouble(), -top.toDouble()));
+    _dirtyPath = croppedDirtyPath;
   }
 
   Uint8List _cropPixels(
@@ -572,9 +599,20 @@ class SmudgeCommand extends GraphicCommand {
     Uint8List pixels,
     int width,
     int height,
+    ui.Path clipPath,
   ) async {
-    final image = await _decodePixels(pixels, width, height);
+    final sourceImage = await _decodePixels(pixels, width, height);
+    final recorder = ui.PictureRecorder();
+    final canvas = ui.Canvas(recorder)..clipPath(clipPath, doAntiAlias: false);
+    canvas.drawImage(
+      sourceImage,
+      ui.Offset.zero,
+      ui.Paint()..blendMode = ui.BlendMode.src,
+    );
+    final picture = recorder.endRecording();
     try {
+      final image = await picture.toImage(width, height);
+      try {
       final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
       if (byteData == null) {
         throw StateError('Unable to encode the smudge source crop.');
@@ -585,8 +623,12 @@ class SmudgeCommand extends GraphicCommand {
           byteData.lengthInBytes,
         ),
       );
+      } finally {
+        image.dispose();
+      }
     } finally {
-      image.dispose();
+      sourceImage.dispose();
+      picture.dispose();
     }
   }
 
@@ -595,16 +637,25 @@ class SmudgeCommand extends GraphicCommand {
     int width,
     int height,
   ) async {
-    final completer = Completer<ui.Image>();
-    ui.decodeImageFromPixels(
-      pixels,
-      width,
-      height,
-      ui.PixelFormat.rgba8888,
-      completer.complete,
-      rowBytes: width * 4,
-    );
-    return completer.future;
+    final buffer = await ui.ImmutableBuffer.fromUint8List(pixels);
+    ui.ImageDescriptor? descriptor;
+    ui.Codec? codec;
+    try {
+      descriptor = ui.ImageDescriptor.raw(
+        buffer,
+        width: width,
+        height: height,
+        pixelFormat: ui.PixelFormat.rgba8888,
+        rowBytes: width * 4,
+      );
+      codec = await descriptor.instantiateCodec();
+      final frame = await codec.getNextFrame();
+      return frame.image;
+    } finally {
+      codec?.dispose();
+      descriptor?.dispose();
+      buffer.dispose();
+    }
   }
 
   void _releaseWorkingPixels() {
@@ -628,7 +679,12 @@ class SmudgeCommand extends GraphicCommand {
         drag > 100 ||
         !paint.strokeWidth.isFinite ||
         !imageOrigin.dx.isFinite ||
-        !imageOrigin.dy.isFinite) {
+        !imageOrigin.dy.isFinite ||
+        (initialSmudgeBuffer != null &&
+            initialSmudgeBuffer!.length !=
+                paint.strokeWidth.clamp(1.0, 100.0).ceil() *
+                    paint.strokeWidth.clamp(1.0, 100.0).ceil() *
+                    4)) {
       throw FormatException('Smudge command exceeds supported input limits.');
     }
     for (final point in points) {
@@ -855,6 +911,7 @@ class SmudgeCommand extends GraphicCommand {
     type,
     version,
     imageOrigin,
+    initialSmudgeBuffer,
   ];
 
   @override
@@ -865,6 +922,8 @@ class SmudgeCommand extends GraphicCommand {
     'pressure': pressure,
     'drag': drag,
     'imageOrigin': const OffsetConverter().toJson(imageOrigin),
+    if (initialSmudgeBuffer != null)
+      'initialSmudgeBuffer': base64Encode(initialSmudgeBuffer!),
     'type': type,
     'version': version,
   };
@@ -885,6 +944,9 @@ class SmudgeCommand extends GraphicCommand {
         : const OffsetConverter().fromJson(
             json['imageOrigin'] as Map<String, dynamic>,
           ),
+    initialSmudgeBuffer: json['initialSmudgeBuffer'] == null
+        ? null
+        : base64Decode(json['initialSmudgeBuffer'] as String),
     type: json['type'] as String? ?? SerializerType.SMUDGE_COMMAND,
     version: (json['version'] as num?)?.toInt() ?? Version.v1,
   );

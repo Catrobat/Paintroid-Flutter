@@ -267,6 +267,13 @@ void main() {
     test(
       'smudge project serialization reopens to the same rendered pixels',
       () async {
+        tool = SmudgeTool(
+          commandFactory: const CommandFactory(),
+          commandManager: commandManager,
+          type: ToolType.SMUDGE,
+          captureImage: createSemiTransparentImage,
+          getOptions: () => (pressure: 50, drag: 50),
+        );
         await tool.onDown(const Offset(12, 12), Paint()..strokeWidth = 16);
         await tool.onDrag(const Offset(30, 12), Paint()..strokeWidth = 16);
         await tool.onUp(const Offset(30, 12), Paint()..strokeWidth = 16);
@@ -276,9 +283,18 @@ void main() {
           command.sourceImageData,
         );
         final sourceFrame = await sourceCodec.getNextFrame();
+        final sourcePixelData = await sourceFrame.image.toByteData(
+          format: ui.ImageByteFormat.rawRgba,
+        );
+        if (sourcePixelData == null) {
+          throw StateError('Unable to inspect the serialized source image.');
+        }
+        final firstSourcePixel = sourcePixelData.offsetInBytes;
+        expect(sourcePixelData.getUint8(firstSourcePixel + 3), 0);
         expect(sourceFrame.image.width, lessThan(imageWidth));
         expect(sourceFrame.image.height, lessThan(imageHeight));
         expect(command.imageOrigin, isNot(ui.Offset.zero));
+        expect(command.initialSmudgeBuffer, hasLength(16 * 16 * 4));
         sourceFrame.image.dispose();
         sourceCodec.dispose();
 

@@ -58,9 +58,14 @@ class CanvasStateProvider extends _$CanvasStateProvider with LoggableMixin {
       state = state.copyWith(backgroundImage: null, size: initialCanvasSize);
 
   Future<void> updateCachedImage() {
-    final update = _updateCachedImage();
-    _cachedImageUpdate = _recoverCachedImageUpdate(update);
-    return update;
+    final previous = _cachedImageUpdate;
+    final update = previous.then<void>(
+      (_) => _updateCachedImage(),
+      onError: (Object _, StackTrace __) => _executeAllCommandsOnCanvas(),
+    );
+    final recoveredUpdate = _recoverCachedImageUpdate(update);
+    _cachedImageUpdate = recoveredUpdate;
+    return recoveredUpdate;
   }
 
   Future<void> waitForCachedImageUpdate() async {
@@ -111,7 +116,7 @@ class CanvasStateProvider extends _$CanvasStateProvider with LoggableMixin {
     bool replaceBackgroundImage = false,
   }) async {
     final commandsToPrepare = commands.toList();
-    await waitForCachedImageUpdate();
+    await _waitForCachedImageUpdateToSettle();
     final List<Command> preparedCommands = [];
     for (final command in commandsToPrepare) {
       try {
@@ -167,9 +172,26 @@ class CanvasStateProvider extends _$CanvasStateProvider with LoggableMixin {
   }
 
   Future<void> resetCanvasWithExistingCommands() {
-    final rebuild = _executeAllCommandsOnCanvas();
-    _cachedImageUpdate = _recoverCachedImageUpdate(rebuild);
-    return rebuild;
+    final previous = _cachedImageUpdate;
+    final rebuild = previous.then<void>(
+      (_) => _executeAllCommandsOnCanvas(),
+      onError: (Object _, StackTrace __) => _executeAllCommandsOnCanvas(),
+    );
+    final recoveredRebuild = _recoverCachedImageUpdate(rebuild);
+    _cachedImageUpdate = recoveredRebuild;
+    return recoveredRebuild;
+  }
+
+  Future<void> _waitForCachedImageUpdateToSettle() async {
+    try {
+      await _cachedImageUpdate;
+    } catch (error, stackTrace) {
+      logger.warning(
+        'Replacing canvas after its pending render failed.',
+        error,
+        stackTrace,
+      );
+    }
   }
 
   Future<void> _recoverCachedImageUpdate(Future<void> update) {
