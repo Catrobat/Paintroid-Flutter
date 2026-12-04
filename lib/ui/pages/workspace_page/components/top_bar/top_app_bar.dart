@@ -23,37 +23,51 @@ class TopAppBar extends ConsumerWidget implements PreferredSizeWidget {
   @override
   Size get preferredSize => const Size.fromHeight(kToolbarHeight);
 
-  void Function()? _onUndo(
-    Tool currentTool,
-    CommandManager commandManager,
-    WidgetRef ref,
-  ) {
+  void Function()? _onUndo(CommandManager commandManager, WidgetRef ref) {
     if (commandManager.undoStack.isNotEmpty) {
       return () async {
-        _switchTool(commandManager, currentTool, ActionType.UNDO, ref);
-        ref.read(toolBoxStateProvider).currentTool.onUndo();
-        await ref
-            .read(canvasStateProvider.notifier)
-            .resetCanvasWithExistingCommands();
-        ref.read(appBarProvider.notifier).update();
+        await ref.read(toolBoxStateProvider.notifier).runAfterPendingToolEvents(
+          () async {
+            if (commandManager.undoStack.isEmpty) return;
+            _switchTool(
+              commandManager,
+              ref.read(toolBoxStateProvider).currentTool,
+              ActionType.UNDO,
+              ref,
+            );
+            ref.read(toolBoxStateProvider).currentTool.onUndo();
+            await ref
+                .read(canvasStateProvider.notifier)
+                .resetCanvasWithExistingCommands();
+            if (!ref.context.mounted) return;
+            ref.read(appBarProvider.notifier).update();
+          },
+        );
       };
     }
     return null;
   }
 
-  void Function()? _onRedo(
-    Tool currentTool,
-    CommandManager commandManager,
-    WidgetRef ref,
-  ) {
+  void Function()? _onRedo(CommandManager commandManager, WidgetRef ref) {
     if (commandManager.redoStack.isNotEmpty) {
       return () async {
-        _switchTool(commandManager, currentTool, ActionType.REDO, ref);
-        ref.read(toolBoxStateProvider).currentTool.onRedo();
-        await ref
-            .read(canvasStateProvider.notifier)
-            .resetCanvasWithExistingCommands();
-        ref.read(appBarProvider.notifier).update();
+        await ref.read(toolBoxStateProvider.notifier).runAfterPendingToolEvents(
+          () async {
+            if (commandManager.redoStack.isEmpty) return;
+            _switchTool(
+              commandManager,
+              ref.read(toolBoxStateProvider).currentTool,
+              ActionType.REDO,
+              ref,
+            );
+            ref.read(toolBoxStateProvider).currentTool.onRedo();
+            await ref
+                .read(canvasStateProvider.notifier)
+                .resetCanvasWithExistingCommands();
+            if (!ref.context.mounted) return;
+            ref.read(appBarProvider.notifier).update();
+          },
+        );
       };
     }
     return null;
@@ -122,12 +136,12 @@ class TopAppBar extends ConsumerWidget implements PreferredSizeWidget {
             valueKey: TopBarActionData.CHECKMARK.name,
           ),
         ActionButton(
-          onPressed: _onUndo(currentTool, commandManager, ref),
+          onPressed: _onUndo(commandManager, ref),
           icon: TopBarActionData.UNDO.iconData,
           valueKey: TopBarActionData.UNDO.name,
         ),
         ActionButton(
-          onPressed: _onRedo(currentTool, commandManager, ref),
+          onPressed: _onRedo(commandManager, ref),
           icon: TopBarActionData.REDO.iconData,
           valueKey: TopBarActionData.REDO.name,
         ),

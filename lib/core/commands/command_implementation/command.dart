@@ -10,6 +10,7 @@ import 'package:paintroid/core/commands/command_implementation/graphic/text_comm
 import 'package:paintroid/core/commands/command_implementation/graphic/shape/heart_shape_command.dart';
 import 'package:paintroid/core/commands/command_implementation/graphic/shape/star_shape_command.dart';
 import 'package:paintroid/core/commands/command_implementation/graphic/color_changed_command.dart';
+import 'package:paintroid/core/commands/command_implementation/graphic/smudge_command.dart';
 import 'package:paintroid/core/json_serialization/versioning/serializer_version.dart';
 
 abstract class Command with EquatableMixin {
@@ -44,6 +45,8 @@ abstract class Command with EquatableMixin {
         return StarShapeCommand.fromJson(json);
       case SerializerType.COLOR_CHANGED_COMMAND:
         return ColorChangedCommand.fromJson(json);
+      case SerializerType.SMUDGE_COMMAND:
+        return SmudgeCommand.fromJson(json);
       default:
         return PathCommand.fromJson(json);
     }

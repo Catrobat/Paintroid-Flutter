@@ -11,6 +11,7 @@ import 'package:paintroid/core/providers/object/file_service.dart';
 import 'package:paintroid/core/providers/object/image_service.dart';
 import 'package:paintroid/core/providers/object/io_handler.dart';
 import 'package:paintroid/core/providers/state/canvas_state_provider.dart';
+import 'package:paintroid/core/providers/state/toolbox_state_provider.dart';
 import 'package:paintroid/core/providers/state/workspace_state_notifier.dart';
 import 'package:paintroid/core/utils/load_image_failure.dart';
 import 'package:paintroid/core/utils/widget_identifier.dart';
@@ -75,9 +76,13 @@ class _LandingPageState extends ConsumerState<LandingPage> {
         final Uint8List? imageBytes = await platform.invokeMethod('getFileBytes', {'uri': uri});
 
         if (imageBytes != null && mounted) {
-          _clearCanvas();
+          await _clearCanvas();
           final ui.Image image = await decodeImageFromList(imageBytes);
-          ref.read(canvasStateProvider.notifier).setBackgroundImage(image);
+          await ref.read(toolBoxStateProvider.notifier).runAfterPendingToolEvents(
+            () async {
+              ref.read(canvasStateProvider.notifier).setBackgroundImage(image);
+            },
+          );
           if (!mounted) return;
           final currentRoute = ModalRoute.of(context)?.settings.name;
           if (currentRoute != '/PocketPaint') {
@@ -116,11 +121,15 @@ class _LandingPageState extends ConsumerState<LandingPage> {
     );
   }
 
-  void _clearCanvas() {
-    ref.read(workspaceStateProvider.notifier).updateProject();
-    ref.read(canvasStateProvider.notifier)
-      ..clearBackgroundImageAndResetDimensions()
-      ..resetCanvasWithNewCommands([]);
+  Future<void> _clearCanvas() {
+    return ref.read(toolBoxStateProvider.notifier).runAfterPendingToolEvents(
+      () async {
+        ref.read(workspaceStateProvider.notifier).updateProject();
+        final canvasStateNotifier = ref.read(canvasStateProvider.notifier);
+        canvasStateNotifier.clearBackgroundImageAndResetDimensions();
+        await canvasStateNotifier.resetCanvasWithNewCommands([]);
+      },
+    );
   }
 
   Future<void> _openProject(
@@ -176,11 +185,11 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                       ioHandler: ioHandler,
                       imageService: imageService,
                       latestModifiedProject: latestModifiedProject,
-                      onProjectPreviewTap: () {
+                      onProjectPreviewTap: () async {
                         if (latestModifiedProject != null) {
                           _openProject(latestModifiedProject, ioHandler, ref);
                         } else {
-                          _clearCanvas();
+                          await _clearCanvas();
                           _navigateToPocketPaint();
                         }
                       }),
@@ -211,7 +220,7 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                           imageService: imageService,
                           index: index,
                           onTap: () async {
-                            _clearCanvas();
+                            await _clearCanvas();
                             _openProject(project, ioHandler, ref);
                           },
                         );
@@ -240,7 +249,7 @@ class _LandingPageState extends ConsumerState<LandingPage> {
             icon: Icons.file_download,
             hint: localizations.menuLoadImage,
             onPressed: () async {
-              _clearCanvas();
+              await _clearCanvas();
               final bool imageLoaded =
                   await ioHandler.loadImage(context, this, unsavedChanges: false);
               if (imageLoaded && mounted) {
@@ -257,7 +266,7 @@ class _LandingPageState extends ConsumerState<LandingPage> {
             icon: Icons.add,
             hint: localizations.menuNewImage,
             onPressed: () async {
-              _clearCanvas();
+              await _clearCanvas();
               _navigateToPocketPaint();
             },
           ),

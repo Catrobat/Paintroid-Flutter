@@ -12,6 +12,7 @@ import 'package:paintroid/core/tools/implementation/cursor_tool.dart';
 import 'package:paintroid/core/tools/implementation/shapes_tool.dart';
 import 'package:paintroid/core/tools/implementation/text_tool.dart';
 import 'package:paintroid/core/tools/implementation/brush_tool.dart';
+import 'package:paintroid/core/tools/implementation/smudge_tool.dart';
 import 'package:paintroid/core/tools/line_tool/line_tool.dart';
 import 'package:paintroid/core/tools/tool.dart';
 import 'dart:ui' as ui;
@@ -76,6 +77,13 @@ class CommandPainter extends CustomPainter {
         break;
       case ToolType.TEXT:
         (currentTool as TextTool).drawGuides(canvas, ref.read(paintProvider));
+        break;
+      case ToolType.SMUDGE:
+        final smudgeTool = currentTool as SmudgeTool;
+        if (smudgeTool.didAddCommandInLastStroke &&
+            (smudgeTool.hasActiveCommand || isCachingCommand)) {
+          commandManager.executeLastCommand(canvas);
+        }
         break;
       default:
         if (currentTool is BrushTool) {
