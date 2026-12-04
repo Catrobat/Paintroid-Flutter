@@ -272,6 +272,15 @@ void main() {
         await tool.onUp(const Offset(30, 12), Paint()..strokeWidth = 16);
         final command = commandManager.undoStack.single as SmudgeCommand;
         final originalPixels = await render(command);
+        final sourceCodec = await ui.instantiateImageCodec(
+          command.sourceImageData,
+        );
+        final sourceFrame = await sourceCodec.getNextFrame();
+        expect(sourceFrame.image.width, lessThan(imageWidth));
+        expect(sourceFrame.image.height, lessThan(imageHeight));
+        expect(command.imageOrigin, isNot(ui.Offset.zero));
+        sourceFrame.image.dispose();
+        sourceCodec.dispose();
 
         final project = CatrobatImage([command], imageWidth, imageHeight, '');
         final reopenedProject = CatrobatImage.fromBytes(project.toBytes());

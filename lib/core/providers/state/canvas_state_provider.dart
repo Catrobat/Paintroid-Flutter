@@ -26,10 +26,17 @@ class CanvasStateProvider extends _$CanvasStateProvider with LoggableMixin {
 
   @override
   CanvasStateData build() {
-    initialCanvasSize = ref.watch(IDeviceService.sizeProvider).when(
+    initialCanvasSize = ref
+        .watch(IDeviceService.sizeProvider)
+        .when(
           data: (size) => size,
-          error: (_, __) => widgets.WidgetsBinding.instance.platformDispatcher
-              .views.first.physicalSize,
+          error: (_, __) => widgets
+              .WidgetsBinding
+              .instance
+              .platformDispatcher
+              .views
+              .first
+              .physicalSize,
           loading: () => Size.zero,
         );
     return CanvasStateData(
@@ -43,14 +50,12 @@ class CanvasStateProvider extends _$CanvasStateProvider with LoggableMixin {
   CanvasStateData get currentState => state;
 
   void setBackgroundImage(Image image) => state = state.copyWith(
-        backgroundImage: image,
-        size: Size(image.width.toDouble(), image.height.toDouble()),
-      );
+    backgroundImage: image,
+    size: Size(image.width.toDouble(), image.height.toDouble()),
+  );
 
-  void clearBackgroundImageAndResetDimensions() => state = state.copyWith(
-        backgroundImage: null,
-        size: initialCanvasSize,
-      );
+  void clearBackgroundImageAndResetDimensions() =>
+      state = state.copyWith(backgroundImage: null, size: initialCanvasSize);
 
   Future<void> updateCachedImage() {
     final update = _updateCachedImage();
@@ -58,7 +63,18 @@ class CanvasStateProvider extends _$CanvasStateProvider with LoggableMixin {
     return update;
   }
 
-  Future<void> waitForCachedImageUpdate() => _cachedImageUpdate;
+  Future<void> waitForCachedImageUpdate() async {
+    try {
+      await _cachedImageUpdate;
+    } catch (error, stackTrace) {
+      logger.warning(
+        'Canvas cache is still invalid; retrying a full canvas rebuild.',
+        error,
+        stackTrace,
+      );
+      await resetCanvasWithExistingCommands();
+    }
+  }
 
   Future<void> _updateCachedImage() async {
     state = state.copyWith(isCachingCommand: true);
@@ -79,7 +95,10 @@ class CanvasStateProvider extends _$CanvasStateProvider with LoggableMixin {
       canvas.clipRect(bounds);
       state.commandManager.executeLastCommand(canvas);
       final picture = recorder.endRecording();
-      final img = await picture.toImage(size.width.toInt(), size.height.toInt());
+      final img = await picture.toImage(
+        size.width.toInt(),
+        size.height.toInt(),
+      );
       state = state.copyWith(cachedImage: img);
     } finally {
       state = state.copyWith(isCachingCommand: false);
@@ -170,6 +189,7 @@ class CanvasStateProvider extends _$CanvasStateProvider with LoggableMixin {
             rebuildError,
             rebuildStackTrace,
           );
+          Error.throwWithStackTrace(rebuildError, rebuildStackTrace);
         }
       },
     );
@@ -184,7 +204,10 @@ class CanvasStateProvider extends _$CanvasStateProvider with LoggableMixin {
       canvas.clipRect(Rect.fromLTWH(0, 0, size.width, size.height));
       state.commandManager.executeAllCommands(canvas);
       final picture = recorder.endRecording();
-      final img = await picture.toImage(size.width.toInt(), size.height.toInt());
+      final img = await picture.toImage(
+        size.width.toInt(),
+        size.height.toInt(),
+      );
       state = state.copyWith(cachedImage: img);
     } finally {
       state = state.copyWith(isCachingCommand: false);

@@ -36,6 +36,8 @@ class ToolBoxStateProvider extends _$ToolBoxStateProvider {
   Tool? _activeTool;
   Tool? _strokeOwner;
   bool _strokeActive = false;
+  Object? _strokeFailure;
+  StackTrace? _strokeFailureStack;
 
   @override
   ToolBoxStateData build() {
@@ -48,11 +50,19 @@ class ToolBoxStateProvider extends _$ToolBoxStateProvider {
   Future<void> didTapDown(Offset position) {
     final tool = state.currentTool;
     _strokeOwner = tool;
-    if (tool is! SmudgeTool && tool.type != ToolType.SHAPES) {
-      ref.read(commandManagerProvider).clearRedoStack();
-    }
     final beginStroke = () async {
-      await ref.read(canvasStateProvider.notifier).waitForCachedImageUpdate();
+      try {
+        await ref.read(canvasStateProvider.notifier).waitForCachedImageUpdate();
+      } catch (_) {
+        if (identical(_strokeOwner, tool)) _strokeOwner = null;
+        state = state.copyWith(isDown: false);
+        rethrow;
+      }
+      if (tool is! SmudgeTool && tool.type != ToolType.SHAPES) {
+        ref.read(commandManagerProvider).clearRedoStack();
+      }
+      _strokeFailure = null;
+      _strokeFailureStack = null;
       _activeTool = tool;
       _strokeActive = true;
       await tool.onDown(position, ref.read(paintProvider));
@@ -92,6 +102,15 @@ class ToolBoxStateProvider extends _$ToolBoxStateProvider {
     up = (pending ?? Future<void>.value())
         .then<void>(
           (_) async {
+            final priorFailure = _strokeFailure;
+            if (priorFailure != null) {
+              strokeFailed = true;
+              _cancelStrokeAndRethrow(
+                tool,
+                priorFailure,
+                _strokeFailureStack ?? StackTrace.current,
+              );
+            }
             try {
               await tool.onUp(position, ref.read(paintProvider));
             } catch (error, stackTrace) {
@@ -112,8 +131,12 @@ class ToolBoxStateProvider extends _$ToolBoxStateProvider {
               (strokeFailed && identical(_activeTool, tool))) {
             _strokeActive = false;
             if (identical(_activeTool, tool)) _activeTool = null;
-            if (identical(_strokeOwner, tool)) _strokeOwner = null;
-            if (isCurrentEvent) _pendingToolEvents = null;
+            if (isCurrentEvent) {
+              if (identical(_strokeOwner, tool)) _strokeOwner = null;
+              _pendingToolEvents = null;
+            }
+            _strokeFailure = null;
+            _strokeFailureStack = null;
             state = state.copyWith(isDown: false);
           }
         });
@@ -140,6 +163,8 @@ class ToolBoxStateProvider extends _$ToolBoxStateProvider {
             _activeTool = null;
             _strokeOwner = null;
             _pendingToolEvents = null;
+            _strokeFailure = null;
+            _strokeFailureStack = null;
             state = state.copyWith(isDown: false);
           }
         });
@@ -151,7 +176,13 @@ class ToolBoxStateProvider extends _$ToolBoxStateProvider {
     final pending = _pendingToolEvents;
     final next = (pending ?? Future<void>.value()).then<void>(
       (_) => event(),
-      onError: (Object _, StackTrace __) => event(),
+      onError: (Object error, StackTrace stackTrace) {
+        if (_strokeActive && _strokeFailure == null) {
+          _strokeFailure = error;
+          _strokeFailureStack = stackTrace;
+        }
+        return event();
+      },
     );
     _pendingToolEvents = next;
     return next;
@@ -165,6 +196,8 @@ class ToolBoxStateProvider extends _$ToolBoxStateProvider {
       } finally {
         _activeTool = null;
         _strokeOwner = null;
+        _strokeFailure = null;
+        _strokeFailureStack = null;
         state = state.copyWith(isDown: false);
       }
       await action();
