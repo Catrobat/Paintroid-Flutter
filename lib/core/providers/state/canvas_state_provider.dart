@@ -3,6 +3,7 @@ import 'dart:ui';
 import 'package:flutter/painting.dart';
 import 'package:flutter/widgets.dart' as widgets;
 import 'package:paintroid/core/commands/command_implementation/command.dart';
+import 'package:paintroid/core/commands/command_implementation/graphic/smudge_command.dart';
 import 'package:paintroid/core/commands/command_manager/command_manager_provider.dart';
 import 'package:paintroid/core/commands/graphic_factory/graphic_factory_provider.dart';
 import 'package:paintroid/core/models/loggable_mixin.dart';
@@ -53,7 +54,7 @@ class CanvasStateProvider extends _$CanvasStateProvider with LoggableMixin {
 
   Future<void> updateCachedImage() {
     final update = _updateCachedImage();
-    _cachedImageUpdate = update;
+    _cachedImageUpdate = _recoverCachedImageUpdate(update);
     return update;
   }
 
@@ -61,39 +62,72 @@ class CanvasStateProvider extends _$CanvasStateProvider with LoggableMixin {
 
   Future<void> _updateCachedImage() async {
     state = state.copyWith(isCachingCommand: true);
-    final recorder = state.graphicFactory.createPictureRecorder();
-    final canvas = state.graphicFactory.createCanvasWithRecorder(recorder);
-    final size = state.size;
-    final bounds = Rect.fromLTWH(0, 0, size.width, size.height);
-    if (state.cachedImage != null) {
-      paintImage(
-        canvas: canvas,
-        rect: bounds,
-        image: state.cachedImage!,
-        fit: BoxFit.fill,
-        filterQuality: FilterQuality.none,
-      );
+    try {
+      final recorder = state.graphicFactory.createPictureRecorder();
+      final canvas = state.graphicFactory.createCanvasWithRecorder(recorder);
+      final size = state.size;
+      final bounds = Rect.fromLTWH(0, 0, size.width, size.height);
+      if (state.cachedImage != null) {
+        paintImage(
+          canvas: canvas,
+          rect: bounds,
+          image: state.cachedImage!,
+          fit: BoxFit.fill,
+          filterQuality: FilterQuality.none,
+        );
+      }
+      canvas.clipRect(bounds);
+      state.commandManager.executeLastCommand(canvas);
+      final picture = recorder.endRecording();
+      final img = await picture.toImage(size.width.toInt(), size.height.toInt());
+      state = state.copyWith(cachedImage: img);
+    } finally {
+      state = state.copyWith(isCachingCommand: false);
     }
-    canvas.clipRect(bounds);
-    state.commandManager.executeLastCommand(canvas);
-    final picture = recorder.endRecording();
-    final img = await picture.toImage(size.width.toInt(), size.height.toInt());
-    state = state.copyWith(cachedImage: img, isCachingCommand: false);
   }
 
-  Future<void> resetCanvasWithNewCommands(Iterable<Command> commands) async {
+  Future<void> resetCanvasWithNewCommands(
+    Iterable<Command> commands, {
+    Image? backgroundImage,
+    bool replaceBackgroundImage = false,
+  }) async {
+    final commandsToPrepare = commands.toList();
+    await waitForCachedImageUpdate();
     final List<Command> preparedCommands = [];
-    for (final command in commands) {
+    for (final command in commandsToPrepare) {
       try {
         await command.prepareForRuntime();
         preparedCommands.add(command);
-      } catch (e) {
+      } catch (error, stackTrace) {
+        if (command is SmudgeCommand) {
+          Toast.show(
+            'Error preparing command ${command.runtimeType} during resetCanvasWithNewCommands: $error',
+            duration: Toast.lengthShort,
+            gravity: Toast.bottom,
+          );
+          Error.throwWithStackTrace(
+            FormatException('Could not prepare a smudge command: $error'),
+            stackTrace,
+          );
+        }
         Toast.show(
-          'Error preparing command ${command.runtimeType} during resetCanvasWithNewCommands: $e',
+          'Error preparing command ${command.runtimeType} during resetCanvasWithNewCommands: $error',
           duration: Toast.lengthShort,
           gravity: Toast.bottom,
         );
       }
+    }
+
+    if (replaceBackgroundImage) {
+      state = state.copyWith(
+        backgroundImage: backgroundImage,
+        size: backgroundImage == null
+            ? initialCanvasSize
+            : Size(
+                backgroundImage.width.toDouble(),
+                backgroundImage.height.toDouble(),
+              ),
+      );
     }
 
     state.commandManager.clearRedoStack();
@@ -105,26 +139,55 @@ class CanvasStateProvider extends _$CanvasStateProvider with LoggableMixin {
     if (preparedCommands.isEmpty) {
       state = state.copyWith(cachedImage: null);
     }
-    if (commands.isEmpty) {
+    if (commandsToPrepare.isEmpty) {
       state = state.copyWith(cachedImage: null, isCachingCommand: false);
+      _cachedImageUpdate = Future<void>.value();
     } else {
-      await _executeAllCommandsOnCanvas();
+      await resetCanvasWithExistingCommands();
     }
   }
 
-  Future<void> resetCanvasWithExistingCommands() async {
-    await _executeAllCommandsOnCanvas();
+  Future<void> resetCanvasWithExistingCommands() {
+    final rebuild = _executeAllCommandsOnCanvas();
+    _cachedImageUpdate = _recoverCachedImageUpdate(rebuild);
+    return rebuild;
+  }
+
+  Future<void> _recoverCachedImageUpdate(Future<void> update) {
+    return update.then<void>(
+      (_) {},
+      onError: (Object error, StackTrace stackTrace) async {
+        logger.warning(
+          'Canvas cache update failed; rebuilding from command history.',
+          error,
+          stackTrace,
+        );
+        try {
+          await _executeAllCommandsOnCanvas();
+        } catch (rebuildError, rebuildStackTrace) {
+          logger.severe(
+            'Canvas cache rebuild failed after a cache update error.',
+            rebuildError,
+            rebuildStackTrace,
+          );
+        }
+      },
+    );
   }
 
   Future<void> _executeAllCommandsOnCanvas() async {
     state = state.copyWith(isCachingCommand: true);
-    final recorder = state.graphicFactory.createPictureRecorder();
-    final canvas = state.graphicFactory.createCanvasWithRecorder(recorder);
-    final size = state.size;
-    canvas.clipRect(Rect.fromLTWH(0, 0, size.width, size.height));
-    state.commandManager.executeAllCommands(canvas);
-    final picture = recorder.endRecording();
-    final img = await picture.toImage(size.width.toInt(), size.height.toInt());
-    state = state.copyWith(cachedImage: img, isCachingCommand: false);
+    try {
+      final recorder = state.graphicFactory.createPictureRecorder();
+      final canvas = state.graphicFactory.createCanvasWithRecorder(recorder);
+      final size = state.size;
+      canvas.clipRect(Rect.fromLTWH(0, 0, size.width, size.height));
+      state.commandManager.executeAllCommands(canvas);
+      final picture = recorder.endRecording();
+      final img = await picture.toImage(size.width.toInt(), size.height.toInt());
+      state = state.copyWith(cachedImage: img);
+    } finally {
+      state = state.copyWith(isCachingCommand: false);
+    }
   }
 }

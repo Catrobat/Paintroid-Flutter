@@ -36,7 +36,10 @@ class SmudgeCommand extends GraphicCommand {
   int _pixelOperationCount = 0;
   ui.Path _dirtyPath = ui.Path();
   double _distanceAlongStroke = 0;
+  double _distanceSinceLastDab = 0;
+  double? _activeDabSpacing;
   ui.Offset? _lastAppliedPoint;
+  bool _workLimitReached = false;
 
   SmudgeCommand(
     this.sourceImageData,
@@ -163,6 +166,9 @@ class SmudgeCommand extends GraphicCommand {
     _dabCount = 0;
     _pixelOperationCount = 0;
     _dirtyPath = ui.Path();
+    _distanceSinceLastDab = 0;
+    _activeDabSpacing = null;
+    _workLimitReached = false;
   }
 
   void _initializeSmudgeBuffer(ui.Offset center) {
@@ -198,6 +204,9 @@ class SmudgeCommand extends GraphicCommand {
     _smudgeBufferSize = 0;
     _lastAppliedPoint = null;
     _distanceAlongStroke = 0;
+    _distanceSinceLastDab = 0;
+    _activeDabSpacing = null;
+    _workLimitReached = false;
   }
 
   void _validateInput() {
@@ -219,6 +228,7 @@ class SmudgeCommand extends GraphicCommand {
   }
 
   void _applySegment(ui.Offset start, ui.Offset end) {
+    if (_workLimitReached) return;
     final delta = end - start;
     final segmentDistance = delta.distance;
     if (segmentDistance == 0) return;
@@ -240,31 +250,73 @@ class SmudgeCommand extends GraphicCommand {
         break;
       }
 
-      final stampWidth = (baseWidth * (1 - drag / 100 * progress)).clamp(
-        1.0,
-        baseWidth,
+      final stampWidthAtCurrentDistance =
+          (baseWidth * (1 - drag / 100 * progress)).clamp(1.0, baseWidth);
+      final stepSize =
+          _activeDabSpacing ??
+          math.max(0.5, stampWidthAtCurrentDistance * 0.12);
+      _activeDabSpacing = stepSize;
+      final distanceToDab = stepSize - _distanceSinceLastDab;
+      if (distanceToDab <= 1e-9) {
+        final targetCenter =
+            start + delta * (segmentProgress / segmentDistance);
+        final dabProgress = (_distanceAlongStroke / fadeDistance)
+            .clamp(0.0, 1.0)
+            .toDouble();
+        final dabWidth = (baseWidth * (1 - drag / 100 * dabProgress)).clamp(
+          1.0,
+          baseWidth,
+        );
+        if (!_applyDab(targetCenter, dabWidth, 1 - dabProgress)) return;
+        _distanceSinceLastDab = 0;
+        _activeDabSpacing = null;
+        continue;
+      }
+
+      final distanceToFadeEnd = fadeDistance - _distanceAlongStroke;
+      if (distanceToFadeEnd <= 0) break;
+      final step = math.min(
+        math.min(distanceToDab, segmentDistance - segmentProgress),
+        distanceToFadeEnd,
       );
-      final stepSize = math.max(0.5, stampWidth * 0.12);
-      final step = math.min(stepSize, segmentDistance - segmentProgress);
       final nextProgress = segmentProgress + step;
       if (nextProgress <= segmentProgress) {
         throw FormatException('Smudge command segment exceeds the work limit.');
       }
-      final targetCenter = start + delta * (nextProgress / segmentDistance);
-      final stampFade = (1 - (_distanceAlongStroke + step / 2) / fadeDistance)
-          .clamp(0.0, 1.0)
-          .toDouble();
-
-      if (++_dabCount > _maxDabs) {
-        throw FormatException('Smudge command exceeds the dab work limit.');
-      }
-      _smudgeDab(targetCenter, stampWidth, stampFade);
       segmentProgress = nextProgress;
       _distanceAlongStroke += step;
+      _distanceSinceLastDab += step;
+      if (_distanceSinceLastDab + 1e-9 >= stepSize) {
+        final targetCenter = start + delta * (nextProgress / segmentDistance);
+        final dabProgress = (_distanceAlongStroke / fadeDistance)
+            .clamp(0.0, 1.0)
+            .toDouble();
+        final dabWidth = (baseWidth * (1 - drag / 100 * dabProgress)).clamp(
+          1.0,
+          baseWidth,
+        );
+        if (!_applyDab(targetCenter, dabWidth, 1 - dabProgress)) return;
+        _distanceSinceLastDab = 0;
+        _activeDabSpacing = null;
+      }
     }
   }
 
-  void _smudgeDab(ui.Offset targetCenter, double stampWidth, double fade) {
+  bool _applyDab(ui.Offset targetCenter, double stampWidth, double fade) {
+    if (_dabCount >= _maxDabs) {
+      _workLimitReached = true;
+      return false;
+    }
+    if (!_smudgeDab(targetCenter, stampWidth, fade)) {
+      _workLimitReached = true;
+      return false;
+    }
+    _dabCount++;
+    if (_dabCount >= _maxDabs) _workLimitReached = true;
+    return true;
+  }
+
+  bool _smudgeDab(ui.Offset targetCenter, double stampWidth, double fade) {
     final pixels = _workingPixels!;
     final smudgeBuffer = _smudgeBuffer!;
     final radius = stampWidth / 2;
@@ -278,7 +330,12 @@ class SmudgeCommand extends GraphicCommand {
       _imageHeight - 1,
       (targetCenter.dy + radius + 1).ceil(),
     );
-    if (left > right || top > bottom) return;
+    if (left > right || top > bottom) return true;
+    final pixelOperations = (right - left + 1) * (bottom - top + 1);
+    if (_pixelOperationCount + pixelOperations > _maxPixelOperations) {
+      return false;
+    }
+    _pixelOperationCount += pixelOperations;
     if (fade > 0) {
       final extent = radius + 0.5;
       if (paint.strokeCap == ui.StrokeCap.square) {
@@ -295,11 +352,6 @@ class SmudgeCommand extends GraphicCommand {
         );
       }
     }
-    final pixelOperations = (right - left + 1) * (bottom - top + 1);
-    if (_pixelOperationCount + pixelOperations > _maxPixelOperations) {
-      throw FormatException('Smudge command exceeds the pixel work limit.');
-    }
-    _pixelOperationCount += pixelOperations;
 
     for (var y = top; y <= bottom; y++) {
       final offsetY = y + 0.5 - targetCenter.dy;
@@ -328,6 +380,7 @@ class SmudgeCommand extends GraphicCommand {
         }
       }
     }
+    return true;
   }
 
   double _brushCoverage(double x, double y, double radius) {

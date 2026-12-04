@@ -19,6 +19,7 @@ import 'package:paintroid/core/providers/object/save_as_catrobat_image.dart';
 import 'package:paintroid/core/providers/object/save_as_raster_image.dart';
 import 'package:paintroid/core/providers/state/app_bar_provider.dart';
 import 'package:paintroid/core/providers/state/canvas_state_provider.dart';
+import 'package:paintroid/core/providers/state/toolbox_state_provider.dart';
 import 'package:paintroid/core/providers/state/workspace_state_notifier.dart';
 import 'package:paintroid/core/utils/failure.dart';
 import 'package:paintroid/core/utils/load_image_failure.dart';
@@ -46,8 +47,14 @@ class IOHandler {
     if (imageMetaData == null) {
       return false;
     }
-    final isFileSaved = await workspaceStateNotifier
-        .performIOTask(() => _saveImageWith(imageMetaData));
+    var isFileSaved = false;
+    await ref.read(toolBoxStateProvider.notifier).runAfterPendingToolEvents(
+      () async {
+        isFileSaved = await workspaceStateNotifier.performIOTask(
+          () => _saveImageWith(imageMetaData),
+        );
+      },
+    );
 
     return isFileSaved;
   }
@@ -58,7 +65,6 @@ class IOHandler {
     final project = ref.read(
       workspaceStateProvider.select((state) => state.loadedProject),
     );
-
 
     if (project == null || project.name == '') {
       imageData = await showSaveImageDialog(context, true);
@@ -74,39 +80,48 @@ class IOHandler {
 
     final db = await ref.read(ProjectDatabase.provider.future);
     if (!context.mounted) return false;
-    
-    if ((project == null || project.name == '') && !await _checkIfFileExistsAndConfirmOverwrite(context, catrobatImageData, db)) {
+
+    if ((project == null || project.name == '') &&
+        !await _checkIfFileExistsAndConfirmOverwrite(
+          context,
+          catrobatImageData,
+          db,
+        )) {
       return false;
     }
 
     final workspaceStateNotifier = ref.read(workspaceStateProvider.notifier);
-    final savedProject = await workspaceStateNotifier
-      .performIOTask(() => _saveAsCatrobatImage(catrobatImageData, true));
-    if (savedProject != null) {
-      String? imagePreview =
-          await getPreviewPath(catrobatImageData);
-      if (project == null || project.name == '') {
-        Project projectNew = Project(
-          name: catrobatImageData.name,
-          path: savedProject.path,
-          lastModified: DateTime.now(),
-          creationDate: DateTime.now(),
-          resolution: '',
-          format: catrobatImageData.format.name,
-          size: await savedProject.length(),
-          imagePreviewPath: imagePreview,
+    var saved = false;
+    await ref.read(toolBoxStateProvider.notifier).runAfterPendingToolEvents(
+      () async {
+        final savedProject = await workspaceStateNotifier.performIOTask(
+          () => _saveAsCatrobatImage(catrobatImageData, true),
         );
+        if (savedProject == null) return;
 
-        await db.projectDAO.insertProject(projectNew);
-      } else {
-        project.lastModified = DateTime.now();
-        await db.projectDAO.insertProject(project);
-      }
+        final imagePreview = await getPreviewPath(catrobatImageData);
+        if (project == null || project.name == '') {
+          final projectNew = Project(
+            name: catrobatImageData.name,
+            path: savedProject.path,
+            lastModified: DateTime.now(),
+            creationDate: DateTime.now(),
+            resolution: '',
+            format: catrobatImageData.format.name,
+            size: await savedProject.length(),
+            imagePreviewPath: imagePreview,
+          );
+          await db.projectDAO.insertProject(projectNew);
+        } else {
+          project.lastModified = DateTime.now();
+          await db.projectDAO.insertProject(project);
+        }
 
-      workspaceStateNotifier.updateLastSavedCommandCount();
-      return true;
-    }
-    return false;
+        workspaceStateNotifier.updateLastSavedCommandCount();
+        saved = true;
+      },
+    );
+    return saved;
   }
 
   /// Returns [true] if -
@@ -114,7 +129,8 @@ class IOHandler {
   /// - The unsaved work was saved successfully
   Future<bool> handleUnsavedChanges(BuildContext context, State state) async {
     final workspaceStateNotifier = ref.read(workspaceStateProvider.notifier);
-    if (!workspaceStateNotifier.hasSavedLastWork || workspaceStateNotifier.hasUnsavedChanges) {
+    if (!workspaceStateNotifier.hasSavedLastWork ||
+        workspaceStateNotifier.hasUnsavedChanges) {
       final shouldDiscard = await showDiscardChangesDialog(context);
       if (shouldDiscard == null || !state.mounted) return false;
       if (!shouldDiscard) {
@@ -129,7 +145,10 @@ class IOHandler {
 
   /// Returns [true] if the image was loaded successfully
   Future<bool> loadImage(
-      BuildContext context, State state, { bool unsavedChanges = true }) async {
+    BuildContext context,
+    State state, {
+    bool unsavedChanges = true,
+  }) async {
     if (unsavedChanges) {
       final shouldContinue = await handleUnsavedChanges(context, state);
       if (!shouldContinue) return false;
@@ -153,12 +172,17 @@ class IOHandler {
   Future<bool> newImage(BuildContext context, State state) async {
     final shouldContinue = await handleUnsavedChanges(context, state);
     if (!shouldContinue) return false;
-    ref.read(workspaceStateProvider.notifier).updateProject();
-    ref.read(canvasStateProvider.notifier)
-      ..clearBackgroundImageAndResetDimensions()
-      ..resetCanvasWithNewCommands([])
-      ..requestResetView();
-    ref.read(appBarProvider).update();
+    await ref.read(toolBoxStateProvider.notifier).runAfterPendingToolEvents(
+      () async {
+        ref.read(workspaceStateProvider.notifier).updateProject();
+        final canvasStateNotifier = ref.read(canvasStateProvider.notifier);
+        canvasStateNotifier
+          ..clearBackgroundImageAndResetDimensions()
+          ..requestResetView();
+        await canvasStateNotifier.resetCanvasWithNewCommands([]);
+        ref.read(appBarProvider).update();
+      },
+    );
     return true;
   }
 
@@ -176,11 +200,18 @@ class IOHandler {
     final result = await loadImage();
     return result.when(
       ok: (img) async {
-        ref.read(canvasStateProvider.notifier)
-          ..setBackgroundImage(img)
-          ..resetCanvasWithNewCommands([]);
-        ref.read(workspaceStateProvider.notifier).updateProject();
-        ref.read(workspaceStateProvider.notifier).markUnsavedChanges();
+        await ref.read(toolBoxStateProvider.notifier).runAfterPendingToolEvents(
+          () async {
+            final canvasStateNotifier = ref.read(canvasStateProvider.notifier);
+            await canvasStateNotifier.resetCanvasWithNewCommands(
+              [],
+              backgroundImage: img,
+              replaceBackgroundImage: true,
+            );
+            ref.read(workspaceStateProvider.notifier).updateProject();
+            ref.read(workspaceStateProvider.notifier).markUnsavedChanges();
+          },
+        );
         return true;
       },
       err: (failure) async {
@@ -198,20 +229,28 @@ class IOHandler {
     final result = await loadImage(file);
     return result.when(
       ok: (imageFromFile) async {
-        final canvasStateNotifier = ref.read(canvasStateProvider.notifier);
-        imageFromFile.rasterImage == null
-            ? canvasStateNotifier.clearBackgroundImageAndResetDimensions()
-            : canvasStateNotifier
-                .setBackgroundImage(imageFromFile.rasterImage!);
-        if (imageFromFile.catrobatImage != null) {
-          final commands = imageFromFile.catrobatImage!.commands;
-          canvasStateNotifier.resetCanvasWithNewCommands(commands);
-        } else {
-          canvasStateNotifier.resetCanvasWithNewCommands([]);
-          ref.read(workspaceStateProvider.notifier).updateProject();
-          ref.read(workspaceStateProvider.notifier).markUnsavedChanges();
+        try {
+          await ref
+              .read(toolBoxStateProvider.notifier)
+              .runAfterPendingToolEvents(() async {
+                final canvasStateNotifier = ref.read(
+                  canvasStateProvider.notifier,
+                );
+                await canvasStateNotifier.resetCanvasWithNewCommands(
+                  imageFromFile.catrobatImage?.commands ?? const [],
+                  backgroundImage: imageFromFile.rasterImage,
+                  replaceBackgroundImage: true,
+                );
+                if (imageFromFile.catrobatImage == null) {
+                  ref.read(workspaceStateProvider.notifier).updateProject();
+                  ref
+                      .read(workspaceStateProvider.notifier)
+                      .markUnsavedChanges();
+                }
+              });
+        } on FormatException {
+          return false;
         }
-
         return true;
       },
       err: (failure) {
@@ -238,16 +277,19 @@ class IOHandler {
     final image = await ref
         .read(RenderImageForExport.provider)
         .call(keepTransparency: imageData.format != ImageFormat.jpg);
-    return ref.read(SaveAsRasterImage.provider).call(imageData, image).when(
-      ok: (_) {
-        ToastUtils.showShortToast(message: 'Saved to Photos');
-        return true;
-      },
-      err: (failure) {
-        ToastUtils.showShortToast(message: failure.message);
-        return false;
-      },
-    );
+    return ref
+        .read(SaveAsRasterImage.provider)
+        .call(imageData, image)
+        .when(
+          ok: (_) {
+            ToastUtils.showShortToast(message: 'Saved to Photos');
+            return true;
+          },
+          err: (failure) {
+            ToastUtils.showShortToast(message: failure.message);
+            return false;
+          },
+        );
   }
 
   Future<String?> getPreviewPath(ImageMetaData imageData) async {
@@ -258,8 +300,10 @@ class IOHandler {
     final pngImage = await ref.read(IImageService.provider).exportAsPng(image);
     return pngImage.when(
       ok: (img) async {
-        final previewFile =
-            await fileService.saveToApplicationDirectory(imageData.name, img);
+        final previewFile = await fileService.saveToApplicationDirectory(
+          imageData.name,
+          img,
+        );
         return previewFile.when(
           ok: (file) => file.path,
           err: (failure) {
@@ -276,7 +320,9 @@ class IOHandler {
   }
 
   Future<File?> _saveAsCatrobatImage(
-      CatrobatImageMetaData imageData, bool isAProject) async {
+    CatrobatImageMetaData imageData,
+    bool isAProject,
+  ) async {
     final commands = ref.read(commandManagerProvider).undoStack;
     final canvasState = ref.read(canvasStateProvider);
     final imgWidth = canvasState.size.width.toInt();
@@ -284,19 +330,29 @@ class IOHandler {
     Uint8List? backgroundImageData;
     final backgroundImage = canvasState.backgroundImage;
     if (backgroundImage != null) {
-      final result =
-          await ref.read(IImageService.provider).exportAsPng(backgroundImage);
-      backgroundImageData =
-          result.unwrapOrElse((failure) => throw failure.message);
+      final result = await ref
+          .read(IImageService.provider)
+          .exportAsPng(backgroundImage);
+      backgroundImageData = result.unwrapOrElse(
+        (failure) => throw failure.message,
+      );
     }
 
-    final String backgroundImageAsString =
-        backgroundImageData != null ? base64Encode(backgroundImageData) : '';
-    final catrobatImage =
-        CatrobatImage(commands, imgWidth, imgHeight, backgroundImageAsString);
+    final String backgroundImageAsString = backgroundImageData != null
+        ? base64Encode(backgroundImageData)
+        : '';
+    final catrobatImage = CatrobatImage(
+      commands,
+      imgWidth,
+      imgHeight,
+      backgroundImageAsString,
+    );
     final saveAsCatrobatImage = ref.read(SaveAsCatrobatImage.provider);
-    final result =
-        await saveAsCatrobatImage(imageData, catrobatImage, isAProject);
+    final result = await saveAsCatrobatImage(
+      imageData,
+      catrobatImage,
+      isAProject,
+    );
     return result.when(
       ok: (file) {
         ToastUtils.showShortToast(message: 'Saved successfully');
@@ -313,8 +369,11 @@ class IOHandler {
     return await showOverwriteDialog(context) ?? false;
   }
 
-  Future<bool> _deleteFileAndAssociatedProject(CatrobatImageMetaData imageData,
-      ProjectDatabase db, IFileService fileService) async {
+  Future<bool> _deleteFileAndAssociatedProject(
+    CatrobatImageMetaData imageData,
+    ProjectDatabase db,
+    IFileService fileService,
+  ) async {
     final fileName = '${imageData.name}.${imageData.format.extension}';
 
     final result = await fileService.deleteFileInApplicationDirectory(fileName);
@@ -338,11 +397,14 @@ class IOHandler {
   }
 
   Future<bool> _checkIfFileExistsAndConfirmOverwrite(
-      BuildContext context, CatrobatImageMetaData imageData, ProjectDatabase db) async {
+    BuildContext context,
+    CatrobatImageMetaData imageData,
+    ProjectDatabase db,
+  ) async {
     final fileService = ref.watch(IFileService.provider);
     final fileName = '${imageData.name}.${imageData.format.extension}';
-    final fileExists =
-        await fileService.checkIfFileExistsInApplicationDirectory(fileName);
+    final fileExists = await fileService
+        .checkIfFileExistsInApplicationDirectory(fileName);
 
     if (context.mounted && fileExists) {
       final overWriteCanceled = await _showOverwriteDialog(context);

@@ -39,6 +39,7 @@ class TopAppBar extends ConsumerWidget implements PreferredSizeWidget {
             await ref
                 .read(canvasStateProvider.notifier)
                 .resetCanvasWithExistingCommands();
+            if (!ref.context.mounted) return;
             ref.read(appBarProvider.notifier).update();
           },
         );
@@ -63,6 +64,7 @@ class TopAppBar extends ConsumerWidget implements PreferredSizeWidget {
             await ref
                 .read(canvasStateProvider.notifier)
                 .resetCanvasWithExistingCommands();
+            if (!ref.context.mounted) return;
             ref.read(appBarProvider.notifier).update();
           },
         );

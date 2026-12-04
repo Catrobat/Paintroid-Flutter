@@ -330,6 +330,49 @@ void main() {
       expect(pixels[blendedPixel + 3], 255);
     });
 
+    test(
+      'places dabs consistently across pointer segment boundaries',
+      () async {
+        final source = await createSplitColorImage();
+        final sourceData = await encodeImage(source);
+        source.dispose();
+        final paint = Paint()..strokeWidth = 8;
+        final singleSegment = SmudgeCommand(
+          sourceData,
+          const [Offset(8, 20), Offset(32, 20)],
+          paint,
+          pressure: 50,
+          drag: 50,
+        );
+        final multipleSegments = SmudgeCommand(
+          sourceData,
+          const [
+            Offset(8, 20),
+            Offset(12, 20),
+            Offset(16, 20),
+            Offset(20, 20),
+            Offset(24, 20),
+            Offset(28, 20),
+            Offset(32, 20),
+          ],
+          paint,
+          pressure: 50,
+          drag: 50,
+        );
+        await singleSegment.prepareForRuntime();
+        await multipleSegments.prepareForRuntime();
+
+        final singleSegmentPixels = await render(singleSegment);
+        final multipleSegmentPixels = await render(multipleSegments);
+        for (var index = 0; index < singleSegmentPixels.length; index++) {
+          expect(
+            (multipleSegmentPixels[index] - singleSegmentPixels[index]).abs(),
+            lessThanOrEqualTo(1),
+          );
+        }
+      },
+    );
+
     test('smear is clipped to the source image bounds', () async {
       final source = await createSourceImage();
       final command = SmudgeCommand(
