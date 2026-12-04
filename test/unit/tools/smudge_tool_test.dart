@@ -38,6 +38,20 @@ void main() {
     return recorder.endRecording().toImage(imageWidth, imageHeight);
   }
 
+  Future<ui.Image> createSemiTransparentImage() async {
+    final recorder = ui.PictureRecorder();
+    final canvas = ui.Canvas(recorder);
+    canvas.drawRect(
+      ui.Rect.fromLTWH(0, 0, imageWidth.toDouble(), imageHeight.toDouble()),
+      Paint()..color = const Color(0x806080a0),
+    );
+    canvas.drawRect(
+      const ui.Rect.fromLTWH(8, 8, 16, 8),
+      Paint()..color = Colors.red,
+    );
+    return recorder.endRecording().toImage(imageWidth, imageHeight);
+  }
+
   Future<Uint8List> encodeImage(ui.Image image) async {
     final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
     if (byteData == null) throw StateError('Unable to encode test image.');
@@ -47,9 +61,16 @@ void main() {
     );
   }
 
-  Future<Uint8List> render(SmudgeCommand command) async {
+  Future<Uint8List> render(
+    SmudgeCommand command, {
+    ui.Image? background,
+  }) async {
     final recorder = ui.PictureRecorder();
-    command.call(ui.Canvas(recorder));
+    final canvas = ui.Canvas(recorder);
+    if (background != null) {
+      canvas.drawImage(background, Offset.zero, Paint());
+    }
+    command.call(canvas);
     final image = await recorder.endRecording().toImage(
       imageWidth,
       imageHeight,
@@ -154,6 +175,94 @@ void main() {
       expect(command.pressure, 50);
       expect(command.drag, 50);
     });
+
+    test('preserves semi-transparent pixels outside the stroke', () async {
+      final source = await createSemiTransparentImage();
+      final originalData = await source.toByteData(
+        format: ui.ImageByteFormat.rawRgba,
+      );
+      if (originalData == null) {
+        throw StateError('Unable to read original pixels.');
+      }
+      final originalPixels = originalData.buffer.asUint8List(
+        originalData.offsetInBytes,
+        originalData.lengthInBytes,
+      );
+      final captureRecorder = ui.PictureRecorder();
+      final captureCanvas = ui.Canvas(captureRecorder);
+      captureCanvas.drawImage(source, Offset.zero, Paint());
+      final capturedImage = await captureRecorder.endRecording().toImage(
+        imageWidth,
+        imageHeight,
+      );
+      source.dispose();
+
+      final sourceData = await capturedImage.toByteData(
+        format: ui.ImageByteFormat.rawRgba,
+      );
+      if (sourceData == null) throw StateError('Unable to read source pixels.');
+      final sourcePixels = sourceData.buffer.asUint8List(
+        sourceData.offsetInBytes,
+        sourceData.lengthInBytes,
+      );
+      final command = SmudgeCommand(
+        await encodeImage(capturedImage),
+        const [Offset(12, 12), Offset(28, 12)],
+        Paint()..strokeWidth = 8,
+        pressure: 50,
+        drag: 50,
+      );
+      await command.prepareForRuntime();
+
+      final renderedPixels = await render(command, background: capturedImage);
+      capturedImage.dispose();
+      final outsideStrokeIndex = (2 * imageWidth + 2) * 4;
+
+      expect(
+        sourcePixels.sublist(outsideStrokeIndex, outsideStrokeIndex + 4),
+        originalPixels.sublist(outsideStrokeIndex, outsideStrokeIndex + 4),
+      );
+      expect(
+        renderedPixels.sublist(outsideStrokeIndex, outsideStrokeIndex + 4),
+        originalPixels.sublist(outsideStrokeIndex, outsideStrokeIndex + 4),
+      );
+    });
+
+    test(
+      'does not replace a semi-transparent backdrop outside the stroke',
+      () async {
+        final source = await createSourceImage();
+        final background = await createSemiTransparentImage();
+        final backgroundData = await background.toByteData(
+          format: ui.ImageByteFormat.rawRgba,
+        );
+        if (backgroundData == null) {
+          throw StateError('Unable to read background pixels.');
+        }
+        final backgroundPixels = backgroundData.buffer.asUint8List(
+          backgroundData.offsetInBytes,
+          backgroundData.lengthInBytes,
+        );
+        final command = SmudgeCommand(
+          await encodeImage(source),
+          const [Offset(12, 12), Offset(20, 12)],
+          Paint()..strokeWidth = 8,
+          pressure: 50,
+          drag: 50,
+        );
+        source.dispose();
+        await command.prepareForRuntime();
+
+        final renderedPixels = await render(command, background: background);
+        background.dispose();
+        final outsideStrokeIndex = (2 * imageWidth + 2) * 4;
+
+        expect(
+          renderedPixels.sublist(outsideStrokeIndex, outsideStrokeIndex + 4),
+          backgroundPixels.sublist(outsideStrokeIndex, outsideStrokeIndex + 4),
+        );
+      },
+    );
 
     test(
       'smudge project serialization reopens to the same rendered pixels',

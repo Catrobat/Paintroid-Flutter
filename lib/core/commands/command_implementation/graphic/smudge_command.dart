@@ -34,6 +34,7 @@ class SmudgeCommand extends GraphicCommand {
   int _imageHeight = 0;
   int _dabCount = 0;
   int _pixelOperationCount = 0;
+  ui.Path _dirtyPath = ui.Path();
   double _distanceAlongStroke = 0;
   ui.Offset? _lastAppliedPoint;
 
@@ -109,6 +110,7 @@ class SmudgeCommand extends GraphicCommand {
   void dispose() {
     _previewImage?.dispose();
     _previewImage = null;
+    _dirtyPath = ui.Path();
     _releaseWorkingPixels();
     _sourcePixels = null;
   }
@@ -160,6 +162,7 @@ class SmudgeCommand extends GraphicCommand {
     _distanceAlongStroke = 0;
     _dabCount = 0;
     _pixelOperationCount = 0;
+    _dirtyPath = ui.Path();
   }
 
   void _initializeSmudgeBuffer(ui.Offset center) {
@@ -276,6 +279,22 @@ class SmudgeCommand extends GraphicCommand {
       (targetCenter.dy + radius + 1).ceil(),
     );
     if (left > right || top > bottom) return;
+    if (fade > 0) {
+      final extent = radius + 0.5;
+      if (paint.strokeCap == ui.StrokeCap.square) {
+        _dirtyPath.addRect(
+          ui.Rect.fromCenter(
+            center: targetCenter,
+            width: extent * 2,
+            height: extent * 2,
+          ),
+        );
+      } else {
+        _dirtyPath.addOval(
+          ui.Rect.fromCircle(center: targetCenter, radius: extent),
+        );
+      }
+    }
     final pixelOperations = (right - left + 1) * (bottom - top + 1);
     if (_pixelOperationCount + pixelOperations > _maxPixelOperations) {
       throw FormatException('Smudge command exceeds the pixel work limit.');
@@ -352,6 +371,7 @@ class SmudgeCommand extends GraphicCommand {
     );
     canvas.save();
     canvas.clipRect(bounds);
+    canvas.clipPath(_dirtyPath, doAntiAlias: false);
     canvas.drawImage(
       image,
       ui.Offset.zero,

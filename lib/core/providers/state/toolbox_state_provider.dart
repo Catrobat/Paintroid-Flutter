@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart';
 import 'package:paintroid/core/commands/command_manager/command_manager_provider.dart';
 import 'package:paintroid/core/enums/tool_types.dart';
 import 'package:paintroid/core/providers/object/canvas_painter_provider.dart';
@@ -89,13 +90,16 @@ class ToolBoxStateProvider extends _$ToolBoxStateProvider {
     up = (pending ?? Future<void>.value())
         .then<void>(
           (_) async {
-            await tool.onUp(position, ref.read(paintProvider));
+            try {
+              await tool.onUp(position, ref.read(paintProvider));
+            } catch (error, stackTrace) {
+              _cancelStrokeAndRethrow(tool, error, stackTrace);
+            }
             _strokeActive = false;
             await afterUp?.call(tool);
           },
           onError: (Object error, StackTrace stackTrace) {
-            if (identical(_activeTool, tool)) _cancelActiveStroke(tool);
-            Error.throwWithStackTrace(error, stackTrace);
+            _cancelStrokeAndRethrow(tool, error, stackTrace);
           },
         )
         .whenComplete(() {
@@ -121,8 +125,7 @@ class ToolBoxStateProvider extends _$ToolBoxStateProvider {
             if (identical(_activeTool, tool)) _cancelActiveStroke(tool);
           },
           onError: (Object error, StackTrace stackTrace) {
-            if (identical(_activeTool, tool)) _cancelActiveStroke(tool);
-            Error.throwWithStackTrace(error, stackTrace);
+            _cancelStrokeAndRethrow(tool, error, stackTrace);
           },
         )
         .whenComplete(() {
@@ -166,6 +169,26 @@ class ToolBoxStateProvider extends _$ToolBoxStateProvider {
     } finally {
       _strokeActive = false;
     }
+  }
+
+  Never _cancelStrokeAndRethrow(
+    Tool tool,
+    Object error,
+    StackTrace stackTrace,
+  ) {
+    try {
+      if (identical(_activeTool, tool)) _cancelActiveStroke(tool);
+    } catch (cleanupError, cleanupStackTrace) {
+      FlutterError.reportError(
+        FlutterErrorDetails(
+          exception: cleanupError,
+          stack: cleanupStackTrace,
+          library: 'paintroid',
+          context: ErrorDescription('while cancelling a failed tool stroke'),
+        ),
+      );
+    }
+    Error.throwWithStackTrace(error, stackTrace);
   }
 
   void switchTool(ToolData data) {

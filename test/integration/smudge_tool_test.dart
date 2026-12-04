@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -5,6 +7,7 @@ import 'package:integration_test/integration_test.dart';
 import 'package:paintroid/app.dart';
 import 'package:paintroid/core/commands/command_manager/command_manager_provider.dart';
 import 'package:paintroid/core/providers/state/canvas_state_provider.dart';
+import 'package:paintroid/core/providers/state/toolbox_state_provider.dart';
 import 'package:paintroid/core/commands/command_implementation/graphic/smudge_command.dart';
 import 'package:paintroid/core/providers/state/paint_provider.dart';
 import 'package:paintroid/core/tools/tool_data.dart';
@@ -15,6 +18,125 @@ import '../utils/test_utils.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets('Smudge preserves translucent pixels outside its stroke', (
+    WidgetTester tester,
+  ) async {
+    UIInteraction.initialize(tester);
+    await tester.pumpWidget(
+      ProviderScope(child: App(showOnboardingPage: false)),
+    );
+    await UIInteraction.createNewImage();
+
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(App)),
+    );
+    UIInteraction.setStrokeWidth(32);
+    UIInteraction.setColor(const Color(0x806080a0));
+    await UIInteraction.dragFromTo(
+      CanvasPosition.center - const Offset(50, 0),
+      CanvasPosition.center + const Offset(50, 0),
+    );
+
+    final canvasBox =
+        tester.renderObject(find.byType(CanvasPainter)) as RenderBox;
+    final outsidePoint = canvasBox.globalToLocal(
+      CanvasPosition.center + const Offset(40, 0),
+    );
+    final cachedBefore = container.read(canvasStateProvider).cachedImage!;
+    final beforeData = await cachedBefore.toByteData(
+      format: ui.ImageByteFormat.rawRgba,
+    );
+    if (beforeData == null) throw StateError('Unable to read canvas pixels.');
+    final pixelIndex =
+        beforeData.offsetInBytes +
+        (outsidePoint.dy.round() * cachedBefore.width +
+                outsidePoint.dx.round()) *
+            4;
+    final beforePixel = beforeData.buffer.asUint8List(pixelIndex, 4);
+
+    await UIInteraction.selectTool(ToolData.SMUDGE.name);
+    await UIInteraction.dragFromTo(
+      CanvasPosition.center - const Offset(10, 0),
+      CanvasPosition.center + const Offset(10, 0),
+      steps: 4,
+    );
+
+    final cachedAfter = container.read(canvasStateProvider).cachedImage!;
+    final afterData = await cachedAfter.toByteData(
+      format: ui.ImageByteFormat.rawRgba,
+    );
+    if (afterData == null) throw StateError('Unable to read canvas pixels.');
+    final afterPixelIndex =
+        afterData.offsetInBytes +
+        (outsidePoint.dy.round() * cachedAfter.width +
+                outsidePoint.dx.round()) *
+            4;
+
+    expect(afterData.buffer.asUint8List(afterPixelIndex, 4), beforePixel);
+  });
+
+  testWidgets('back-to-back strokes and failed stroke endings recover', (
+    WidgetTester tester,
+  ) async {
+    UIInteraction.initialize(tester);
+    await tester.pumpWidget(
+      ProviderScope(child: App(showOnboardingPage: false)),
+    );
+    await UIInteraction.createNewImage();
+    UIInteraction.setStrokeWidth(32);
+    UIInteraction.setColor(const Color(0x806080a0));
+    await UIInteraction.dragFromTo(
+      CanvasPosition.center - const Offset(50, 0),
+      CanvasPosition.center + const Offset(50, 0),
+    );
+    await UIInteraction.selectTool(ToolData.SMUDGE.name);
+
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(App)),
+    );
+    final toolBox = container.read(toolBoxStateProvider.notifier);
+    final canvasBox =
+        tester.renderObject(find.byType(CanvasPainter)) as RenderBox;
+    Offset toCanvas(Offset offset) =>
+        canvasBox.globalToLocal(CanvasPosition.center + offset);
+    Future<void> cacheAfterStroke() =>
+        container.read(canvasStateProvider.notifier).updateCachedImage();
+
+    await toolBox.didTapDown(toCanvas(const Offset(-10, 0)));
+    await toolBox.didDrag(toCanvas(const Offset(10, 0)));
+    final firstUp = toolBox.didTapUp(
+      toCanvas(const Offset(10, 0)),
+      afterUp: (_) => cacheAfterStroke(),
+    );
+    final secondDown = toolBox.didTapDown(toCanvas(const Offset(15, 0)));
+    final secondDrag = toolBox.didDrag(toCanvas(const Offset(30, 0)));
+    final secondUp = toolBox.didTapUp(
+      toCanvas(const Offset(30, 0)),
+      afterUp: (_) => cacheAfterStroke(),
+    );
+    await Future.wait([firstUp, secondDown, secondDrag, secondUp]);
+
+    final commandManager = container.read(commandManagerProvider);
+    expect(commandManager.undoStack.whereType<SmudgeCommand>(), hasLength(2));
+
+    await toolBox.didTapDown(toCanvas(const Offset(10, 0)));
+    await toolBox.didDrag(toCanvas(const Offset(15, 0)));
+    final commandCountBeforeFailedEnd = commandManager.undoStack.length;
+    await expectLater(
+      toolBox.didTapUp(const Offset(double.infinity, 0)),
+      throwsStateError,
+    );
+    expect(
+      commandManager.undoStack,
+      hasLength(commandCountBeforeFailedEnd - 1),
+    );
+    expect(container.read(toolBoxStateProvider).isDown, isFalse);
+
+    await toolBox.didTapDown(toCanvas(const Offset(10, 0)));
+    await toolBox.didTapUp(toCanvas(const Offset(10, 0)));
+    expect(container.read(toolBoxStateProvider).isDown, isFalse);
+  });
 
   testWidgets('Smudge drags color and supports one-step undo and redo', (
     WidgetTester tester,
