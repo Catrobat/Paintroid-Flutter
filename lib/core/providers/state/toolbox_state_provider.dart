@@ -16,11 +16,13 @@ import 'package:paintroid/core/providers/object/tools/shapes_tool_provider.dart'
 import 'package:paintroid/core/providers/object/tools/text_tool_provider.dart';
 import 'package:paintroid/core/providers/object/tools/watercolor_tool_provider.dart';
 import 'package:paintroid/core/providers/object/tools/smudge_tool_provider.dart';
+import 'package:paintroid/core/providers/state/canvas_state_provider.dart';
 import 'package:paintroid/core/providers/state/paint_provider.dart';
 import 'package:paintroid/core/providers/state/spray_tool_provider.dart';
 import 'package:paintroid/core/providers/state/toolbox_state_data.dart';
 import 'package:paintroid/core/tools/implementation/spray_tool.dart';
 import 'package:paintroid/core/tools/implementation/smudge_tool.dart';
+import 'package:paintroid/core/tools/tool.dart';
 import 'package:paintroid/core/tools/tool_data.dart';
 import 'package:paintroid/ui/utils/toast_utils.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -30,6 +32,9 @@ part 'toolbox_state_provider.g.dart';
 @riverpod
 class ToolBoxStateProvider extends _$ToolBoxStateProvider {
   Future<void>? _pendingToolEvents;
+  Tool? _activeTool;
+  Tool? _scheduledTool;
+  bool _strokeActive = false;
 
   @override
   ToolBoxStateData build() {
@@ -41,48 +46,126 @@ class ToolBoxStateProvider extends _$ToolBoxStateProvider {
 
   Future<void> didTapDown(Offset position) {
     final tool = state.currentTool;
+    _scheduledTool = tool;
     if (tool is! SmudgeTool && tool.type != ToolType.SHAPES) {
       ref.read(commandManagerProvider).clearRedoStack();
     }
-    final down = Future<void>.sync(
-      () async => await tool.onDown(position, ref.read(paintProvider)),
-    );
-    _pendingToolEvents = down.then((_) {
+    final beginStroke = () async {
+      await ref.read(canvasStateProvider.notifier).waitForCachedImageUpdate();
+      _activeTool = tool;
+      _strokeActive = true;
+      await tool.onDown(position, ref.read(paintProvider));
       state = state.copyWith(isDown: true);
-    });
-    return _pendingToolEvents!;
+    };
+    final pending = _pendingToolEvents;
+    final down = (pending ?? Future<void>.value()).then<void>(
+      (_) => beginStroke(),
+      onError: (Object _, StackTrace __) async {
+        final previousTool = _activeTool;
+        if (previousTool != null) _cancelActiveStroke(previousTool);
+        _activeTool = null;
+        state = state.copyWith(isDown: false);
+        await beginStroke();
+      },
+    );
+    _pendingToolEvents = down;
+    return down;
   }
 
   Future<void> didDrag(Offset position) {
-    final tool = state.currentTool;
-    final pendingEvents = _pendingToolEvents;
-    if (pendingEvents == null) {
-      final drag = tool.onDrag(position, ref.read(paintProvider));
-      if (drag is Future<void>) {
-        _pendingToolEvents = drag;
-        return drag;
-      }
-      return Future.value();
-    }
-
-    _pendingToolEvents = pendingEvents.then(
-      (_) async => await tool.onDrag(position, ref.read(paintProvider)),
+    final tool = _scheduledTool ?? _activeTool ?? state.currentTool;
+    return _enqueueToolEvent(
+      () async => await tool.onDrag(position, ref.read(paintProvider)),
     );
-    return _pendingToolEvents!;
   }
 
-  Future<void> didTapUp(Offset position) async {
-    await _pendingToolEvents;
-    await state.currentTool.onUp(position, ref.read(paintProvider));
-    state = state.copyWith(isDown: false);
-    _pendingToolEvents = null;
+  Future<void> didTapUp(
+    Offset position, {
+    Future<void> Function(Tool tool)? afterUp,
+  }) {
+    final pending = _pendingToolEvents;
+    final tool = _scheduledTool ?? _activeTool ?? state.currentTool;
+    late final Future<void> up;
+    up = (pending ?? Future<void>.value())
+        .then<void>(
+          (_) async {
+            await tool.onUp(position, ref.read(paintProvider));
+            _strokeActive = false;
+            await afterUp?.call(tool);
+          },
+          onError: (Object error, StackTrace stackTrace) {
+            if (identical(_activeTool, tool)) _cancelActiveStroke(tool);
+            Error.throwWithStackTrace(error, stackTrace);
+          },
+        )
+        .whenComplete(() {
+          if (identical(_pendingToolEvents, up)) {
+            _strokeActive = false;
+            _activeTool = null;
+            _scheduledTool = null;
+            _pendingToolEvents = null;
+            state = state.copyWith(isDown: false);
+          }
+        });
+    _pendingToolEvents = up;
+    return up;
   }
 
-  Future<void> didSwitchToZooming() async {
-    await _pendingToolEvents;
-    state.currentTool.onCancel();
-    state = state.copyWith(isDown: false);
-    _pendingToolEvents = null;
+  Future<void> didSwitchToZooming() {
+    final pending = _pendingToolEvents;
+    final tool = _scheduledTool ?? _activeTool ?? state.currentTool;
+    late final Future<void> cancel;
+    cancel = (pending ?? Future<void>.value())
+        .then<void>(
+          (_) {
+            if (identical(_activeTool, tool)) _cancelActiveStroke(tool);
+          },
+          onError: (Object error, StackTrace stackTrace) {
+            if (identical(_activeTool, tool)) _cancelActiveStroke(tool);
+            Error.throwWithStackTrace(error, stackTrace);
+          },
+        )
+        .whenComplete(() {
+          if (identical(_pendingToolEvents, cancel)) {
+            _strokeActive = false;
+            _activeTool = null;
+            _scheduledTool = null;
+            _pendingToolEvents = null;
+            state = state.copyWith(isDown: false);
+          }
+        });
+    _pendingToolEvents = cancel;
+    return cancel;
+  }
+
+  Future<void> _enqueueToolEvent(Future<void> Function() event) {
+    final pending = _pendingToolEvents;
+    final next = (pending ?? Future<void>.value()).then((_) => event());
+    _pendingToolEvents = next;
+    return next;
+  }
+
+  Future<void> runAfterPendingToolEvents(Future<void> Function() action) {
+    return _enqueueToolEvent(() async {
+      final activeTool = _activeTool;
+      try {
+        if (activeTool != null) _cancelActiveStroke(activeTool);
+      } finally {
+        _activeTool = null;
+        _scheduledTool = null;
+        state = state.copyWith(isDown: false);
+      }
+      await action();
+    });
+  }
+
+  void _cancelActiveStroke(Tool tool) {
+    if (!_strokeActive || !identical(_activeTool, tool)) return;
+    try {
+      tool.onCancel();
+    } finally {
+      _strokeActive = false;
+    }
   }
 
   void switchTool(ToolData data) {

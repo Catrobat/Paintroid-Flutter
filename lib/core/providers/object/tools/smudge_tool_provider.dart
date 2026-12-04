@@ -35,10 +35,6 @@ class SmudgeToolProvider extends _$SmudgeToolProvider {
     canvas.clipRect(
       ui.Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()),
     );
-    final backgroundImage = canvasState.backgroundImage;
-    if (backgroundImage != null) {
-      canvas.drawImage(backgroundImage, ui.Offset.zero, Paint());
-    }
     final cachedImage = canvasState.cachedImage;
     if (cachedImage != null) {
       canvas.drawImage(cachedImage, ui.Offset.zero, Paint());

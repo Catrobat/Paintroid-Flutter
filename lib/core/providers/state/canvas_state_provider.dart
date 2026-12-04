@@ -18,6 +18,7 @@ part 'canvas_state_provider.g.dart';
 @Riverpod(keepAlive: true)
 class CanvasStateProvider extends _$CanvasStateProvider with LoggableMixin {
   Size initialCanvasSize = Size.zero;
+  Future<void> _cachedImageUpdate = Future.value();
 
   void requestResetView() =>
       state = state.copyWith(resetViewSignal: state.resetViewSignal + 1);
@@ -50,7 +51,15 @@ class CanvasStateProvider extends _$CanvasStateProvider with LoggableMixin {
         size: initialCanvasSize,
       );
 
-  Future<void> updateCachedImage() async {
+  Future<void> updateCachedImage() {
+    final update = _updateCachedImage();
+    _cachedImageUpdate = update;
+    return update;
+  }
+
+  Future<void> waitForCachedImageUpdate() => _cachedImageUpdate;
+
+  Future<void> _updateCachedImage() async {
     state = state.copyWith(isCachingCommand: true);
     final recorder = state.graphicFactory.createPictureRecorder();
     final canvas = state.graphicFactory.createCanvasWithRecorder(recorder);

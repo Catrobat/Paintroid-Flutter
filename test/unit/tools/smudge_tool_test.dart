@@ -94,11 +94,59 @@ void main() {
       },
     );
 
-    test('records one smear command for a drag', () async {
+    test(
+      'preserves redo history when a provisional stroke is canceled',
+      () async {
+        final redoCommand = SmudgeCommand(
+          Uint8List(0),
+          const [],
+          Paint(),
+          pressure: 50,
+          drag: 50,
+        );
+        commandManager.addGraphicCommand(redoCommand);
+        commandManager.undo();
+
+        await tool.onDown(const Offset(12, 12), Paint()..strokeWidth = 16);
+        await tool.onDrag(const Offset(30, 12), Paint()..strokeWidth = 16);
+        expect(commandManager.redoStack, [redoCommand]);
+
+        tool.onCancel();
+
+        expect(commandManager.undoStack, isEmpty);
+        expect(commandManager.redoStack, [redoCommand]);
+      },
+    );
+
+    test('clears redo history when a smudge stroke is committed', () async {
+      commandManager.addGraphicCommand(
+        SmudgeCommand(Uint8List(0), const [], Paint(), pressure: 50, drag: 50),
+      );
+      commandManager.undo();
+
       await tool.onDown(const Offset(12, 12), Paint()..strokeWidth = 16);
       await tool.onDrag(const Offset(30, 12), Paint()..strokeWidth = 16);
+      expect(commandManager.redoStack, hasLength(1));
+
       await tool.onUp(const Offset(30, 12), Paint()..strokeWidth = 16);
 
+      expect(commandManager.redoStack, isEmpty);
+      expect(commandManager.undoStack, hasLength(1));
+    });
+
+    test('records one smear command for a drag', () async {
+      await tool.onDown(const Offset(12, 12), Paint()..strokeWidth = 16);
+      expect(tool.hasActiveCommand, isTrue);
+      expect(tool.didAddCommandInLastStroke, isFalse);
+
+      await tool.onDrag(const Offset(30, 12), Paint()..strokeWidth = 16);
+      expect(tool.hasActiveCommand, isTrue);
+      expect(tool.didAddCommandInLastStroke, isTrue);
+
+      await tool.onUp(const Offset(30, 12), Paint()..strokeWidth = 16);
+
+      expect(tool.hasActiveCommand, isFalse);
+      expect(tool.didAddCommandInLastStroke, isTrue);
       expect(commandManager.undoStack, hasLength(1));
       expect(commandManager.undoStack.single, isA<SmudgeCommand>());
       final command = commandManager.undoStack.single as SmudgeCommand;
@@ -125,6 +173,32 @@ void main() {
         expect(await render(reopenedCommand), originalPixels);
       },
     );
+
+    test('rejects smudge input outside the replay limits', () async {
+      final excessivePressure = SmudgeCommand(
+        Uint8List(0),
+        const [],
+        Paint()..strokeWidth = 8,
+        pressure: 1000000000,
+        drag: 50,
+      );
+      final excessivePoints = SmudgeCommand(
+        Uint8List(0),
+        List.filled(100001, Offset.zero),
+        Paint(),
+        pressure: 50,
+        drag: 50,
+      );
+
+      await expectLater(
+        excessivePressure.prepareForRuntime(),
+        throwsFormatException,
+      );
+      await expectLater(
+        excessivePoints.prepareForRuntime(),
+        throwsFormatException,
+      );
+    });
 
     test('blends adjacent colors instead of drawing a tinted stroke', () async {
       tool = SmudgeTool(

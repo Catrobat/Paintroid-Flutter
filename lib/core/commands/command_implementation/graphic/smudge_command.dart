@@ -13,6 +13,11 @@ import 'package:paintroid/core/json_serialization/versioning/serializer_version.
 import 'package:paintroid/core/json_serialization/versioning/version_strategy.dart';
 
 class SmudgeCommand extends GraphicCommand {
+  static const int _maxImagePixels = 16777216;
+  static const int _maxPoints = 100000;
+  static const int _maxDabs = 100000;
+  static const int _maxPixelOperations = 5000000;
+
   final Uint8List sourceImageData;
   final List<ui.Offset> points;
   final double pressure;
@@ -27,6 +32,8 @@ class SmudgeCommand extends GraphicCommand {
   int _smudgeBufferSize = 0;
   int _imageWidth = 0;
   int _imageHeight = 0;
+  int _dabCount = 0;
+  int _pixelOperationCount = 0;
   double _distanceAlongStroke = 0;
   ui.Offset? _lastAppliedPoint;
 
@@ -43,22 +50,31 @@ class SmudgeCommand extends GraphicCommand {
 
   @override
   Future<void> prepareForRuntime() async {
+    _validateInput();
     if (_previewImage != null && _workingPixels == null) return;
     await _decodeSourceImage();
-    _resetWorkingPixels();
-    if (points.isNotEmpty) {
-      _lastAppliedPoint = points.first;
-      _initializeSmudgeBuffer(points.first);
-      for (var index = 1; index < points.length; index++) {
-        _applySegment(points[index - 1], points[index]);
+    try {
+      _resetWorkingPixels();
+      if (points.isNotEmpty) {
+        _lastAppliedPoint = points.first;
+        _initializeSmudgeBuffer(points.first);
+        for (var index = 1; index < points.length; index++) {
+          _applySegment(points[index - 1], points[index]);
+        }
       }
+      await _refreshPreviewImage();
+    } catch (_) {
+      _previewImage?.dispose();
+      _previewImage = null;
+      rethrow;
+    } finally {
+      _releaseWorkingPixels();
+      _sourcePixels = null;
     }
-    await _refreshPreviewImage();
-    _releaseWorkingPixels();
-    _sourcePixels = null;
   }
 
   Future<void> prepareForStroke() async {
+    _validateInput();
     await _decodeSourceImage();
     _resetWorkingPixels();
     _lastAppliedPoint = points.isEmpty ? null : points.last;
@@ -71,6 +87,11 @@ class SmudgeCommand extends GraphicCommand {
     final previous = _lastAppliedPoint;
     if (_workingPixels == null || previous == null) {
       throw StateError('SmudgeCommand must be prepared before adding points.');
+    }
+    if (!point.dx.isFinite ||
+        !point.dy.isFinite ||
+        points.length >= _maxPoints) {
+      throw StateError('Smudge stroke exceeds supported input limits.');
     }
     if (previous == point) return;
 
@@ -103,6 +124,11 @@ class SmudgeCommand extends GraphicCommand {
     }
 
     try {
+      if (decodedImage.width * decodedImage.height > _maxImagePixels) {
+        throw FormatException(
+          'Smudge source image exceeds the supported pixel limit.',
+        );
+      }
       final pixelData = await decodedImage.toByteData(
         format: ui.ImageByteFormat.rawRgba,
       );
@@ -132,6 +158,8 @@ class SmudgeCommand extends GraphicCommand {
     }
     _workingPixels = Uint8List.fromList(source);
     _distanceAlongStroke = 0;
+    _dabCount = 0;
+    _pixelOperationCount = 0;
   }
 
   void _initializeSmudgeBuffer(ui.Offset center) {
@@ -169,10 +197,31 @@ class SmudgeCommand extends GraphicCommand {
     _distanceAlongStroke = 0;
   }
 
+  void _validateInput() {
+    if (points.length > _maxPoints ||
+        !pressure.isFinite ||
+        pressure < 0 ||
+        pressure > 100 ||
+        !drag.isFinite ||
+        drag < 0 ||
+        drag > 100 ||
+        !paint.strokeWidth.isFinite) {
+      throw FormatException('Smudge command exceeds supported input limits.');
+    }
+    for (final point in points) {
+      if (!point.dx.isFinite || !point.dy.isFinite) {
+        throw FormatException('Smudge command contains an invalid point.');
+      }
+    }
+  }
+
   void _applySegment(ui.Offset start, ui.Offset end) {
     final delta = end - start;
     final segmentDistance = delta.distance;
     if (segmentDistance == 0) return;
+    if (!segmentDistance.isFinite) {
+      throw FormatException('Smudge command contains an invalid segment.');
+    }
 
     final baseWidth = paint.strokeWidth.clamp(1.0, 100.0).toDouble();
     final fadeDistance = baseWidth * (1 + pressure / 10);
@@ -195,11 +244,17 @@ class SmudgeCommand extends GraphicCommand {
       final stepSize = math.max(0.5, stampWidth * 0.12);
       final step = math.min(stepSize, segmentDistance - segmentProgress);
       final nextProgress = segmentProgress + step;
+      if (nextProgress <= segmentProgress) {
+        throw FormatException('Smudge command segment exceeds the work limit.');
+      }
       final targetCenter = start + delta * (nextProgress / segmentDistance);
       final stampFade = (1 - (_distanceAlongStroke + step / 2) / fadeDistance)
           .clamp(0.0, 1.0)
           .toDouble();
 
+      if (++_dabCount > _maxDabs) {
+        throw FormatException('Smudge command exceeds the dab work limit.');
+      }
       _smudgeDab(targetCenter, stampWidth, stampFade);
       segmentProgress = nextProgress;
       _distanceAlongStroke += step;
@@ -221,6 +276,11 @@ class SmudgeCommand extends GraphicCommand {
       (targetCenter.dy + radius + 1).ceil(),
     );
     if (left > right || top > bottom) return;
+    final pixelOperations = (right - left + 1) * (bottom - top + 1);
+    if (_pixelOperationCount + pixelOperations > _maxPixelOperations) {
+      throw FormatException('Smudge command exceeds the pixel work limit.');
+    }
+    _pixelOperationCount += pixelOperations;
 
     for (var y = top; y <= bottom; y++) {
       final offsetY = y + 0.5 - targetCenter.dy;

@@ -99,6 +99,7 @@ class SmudgeTool extends Tool {
     }
     if (_commandAdded) {
       await activeCommand.finishStroke();
+      commandManager.commitGraphicCommand(activeCommand);
     } else {
       activeCommand.dispose();
     }
@@ -108,11 +109,19 @@ class SmudgeTool extends Tool {
 
   @override
   void onCancel() {
-    if (_commandAdded) commandManager.discardLastCommand();
-    _command?.dispose();
-    _command = null;
-    _didAddCommandInLastStroke = false;
-    _commandAdded = false;
+    final command = _command;
+    try {
+      if (_commandAdded &&
+          command != null &&
+          !commandManager.removeGraphicCommand(command)) {
+        throw StateError('The provisional smudge command is no longer in history.');
+      }
+    } finally {
+      command?.dispose();
+      _command = null;
+      _didAddCommandInLastStroke = false;
+      _commandAdded = false;
+    }
   }
 
   @override
@@ -129,7 +138,7 @@ class SmudgeTool extends Tool {
 
   void _addCommandIfNeeded(SmudgeCommand activeCommand) {
     if (_commandAdded) return;
-    commandManager.addGraphicCommand(activeCommand);
+    commandManager.addGraphicCommand(activeCommand, clearRedo: false);
     _commandAdded = true;
     _didAddCommandInLastStroke = true;
   }

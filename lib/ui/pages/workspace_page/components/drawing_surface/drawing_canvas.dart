@@ -102,22 +102,24 @@ class _DrawingCanvasState extends ConsumerState<DrawingCanvas> {
       return;
     }
     if (!_isZooming) {
-      await _toolBoxStateNotifier.didTapUp(_globalToCanvas(_lastPointerUpPosition));
-      final currentTool = ref.read(toolBoxStateProvider).currentTool;
-      if (currentTool is SmudgeTool &&
-          !currentTool.didAddCommandInLastStroke) {
-        ref.read(canvasPainterProvider.notifier).repaint();
-        return;
-      }
-      ref.read(canvasPainterProvider.notifier).repaint();
-      switch (currentTool.type) {
-        case ToolType.LINE:
-          await _canvasStateNotifier.resetCanvasWithExistingCommands();
-          break;
-        default:
-          await _canvasStateNotifier.updateCachedImage();
-          break;
-      }
+      await _toolBoxStateNotifier.didTapUp(
+        _globalToCanvas(_lastPointerUpPosition),
+        afterUp: (currentTool) async {
+          ref.read(canvasPainterProvider.notifier).repaint();
+          if (currentTool is SmudgeTool &&
+              !currentTool.didAddCommandInLastStroke) {
+            return;
+          }
+          switch (currentTool.type) {
+            case ToolType.LINE:
+              await _canvasStateNotifier.resetCanvasWithExistingCommands();
+              break;
+            default:
+              await _canvasStateNotifier.updateCachedImage();
+              break;
+          }
+        },
+      );
     }
   }
 

@@ -30,9 +30,36 @@ class CommandManager {
 
   final VoidCallback? onUndo;
 
-  void addGraphicCommand(GraphicCommand command) {
-    _redoStack.clear();
+  void addGraphicCommand(GraphicCommand command, {bool clearRedo = true}) {
+    if (clearRedo) _redoStack.clear();
     _undoStack.add(command);
+  }
+
+  bool removeGraphicCommand(GraphicCommand command) {
+    final undoIndex = _undoStack.lastIndexWhere(
+      (entry) => identical(entry, command),
+    );
+    if (undoIndex >= 0) {
+      _undoStack.removeAt(undoIndex);
+      return true;
+    }
+
+    final redoIndex = _redoStack.lastIndexWhere(
+      (entry) => identical(entry, command),
+    );
+    if (redoIndex >= 0) {
+      _redoStack.removeAt(redoIndex);
+      return true;
+    }
+    return false;
+  }
+
+  void commitGraphicCommand(GraphicCommand command) {
+    _redoStack.removeWhere((entry) => identical(entry, command));
+    if (!_undoStack.any((entry) => identical(entry, command))) {
+      _undoStack.add(command);
+    }
+    _redoStack.clear();
   }
 
   void setUndoStack(List<Command> commands) {

@@ -80,8 +80,8 @@ class CommandPainter extends CustomPainter {
         break;
       case ToolType.SMUDGE:
         final smudgeTool = currentTool as SmudgeTool;
-        if (smudgeTool.hasActiveCommand ||
-            (isCachingCommand && smudgeTool.didAddCommandInLastStroke)) {
+        if (smudgeTool.didAddCommandInLastStroke &&
+            (smudgeTool.hasActiveCommand || isCachingCommand)) {
           commandManager.executeLastCommand(canvas);
         }
         break;
