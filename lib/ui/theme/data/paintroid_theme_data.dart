@@ -165,6 +165,8 @@ abstract class PaintroidThemeData {
     labelTextStyle: WidgetStateProperty.all(
       const TextStyle(
         color: CustomColors.pureWhite,
+        fontSize: FontSize.xSmall,
+        overflow: TextOverflow.ellipsis,
       ),
     ),
     iconTheme: WidgetStateProperty.all(
