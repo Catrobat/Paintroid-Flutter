@@ -58,7 +58,9 @@ class ToolButton extends StatelessWidget {
                   final source = await showImportImageDialog(context);
                   if (source == null) return;
                   if (source == ImportSource.gallery) {
-                    toolboxNotifier.switchTool(toolData);
+                    await toolboxNotifier.runAfterPendingToolEvents(() async {
+                      toolboxNotifier.switchTool(toolData);
+                    });
                     await importTool.pickImage(photoLibrary, canvasSize);
                     canvasNotifier.repaint();
                   } else if (source == ImportSource.stickers) {
@@ -68,13 +70,17 @@ class ToolButton extends StatelessWidget {
                       ),
                     );
                     if (image != null) {
-                      toolboxNotifier.switchTool(toolData);
+                      await toolboxNotifier.runAfterPendingToolEvents(() async {
+                        toolboxNotifier.switchTool(toolData);
+                      });
                       importTool.setImage(image, canvasSize);
                       canvasNotifier.repaint();
                     }
                   }
                 } else {
-                  toolboxNotifier.switchTool(toolData);
+                  await toolboxNotifier.runAfterPendingToolEvents(() async {
+                    toolboxNotifier.switchTool(toolData);
+                  });
                 }
               },
             ),

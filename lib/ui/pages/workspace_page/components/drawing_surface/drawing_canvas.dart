@@ -8,6 +8,7 @@ import 'package:paintroid/core/providers/object/device_service.dart';
 import 'package:paintroid/core/providers/state/canvas_state_provider.dart';
 import 'package:paintroid/core/providers/state/toolbox_state_provider.dart';
 import 'package:paintroid/core/providers/state/workspace_state_notifier.dart';
+import 'package:paintroid/core/tools/implementation/smudge_tool.dart';
 import 'package:paintroid/ui/pages/workspace_page/components/drawing_surface/canvas_painter.dart';
 import 'package:paintroid/ui/pages/workspace_page/components/drawing_surface/magnifier_glass.dart';
 
@@ -48,15 +49,15 @@ class _DrawingCanvasState extends ConsumerState<DrawingCanvas> {
         _transformationController.value = centeredMatrix;
       });
 
-  void _onPointerDown(PointerDownEvent _) {
+  Future<void> _onPointerDown(PointerDownEvent _) async {
     _pointersOnScreen++;
     if (_pointersOnScreen >= 2) {
       _isZooming = true;
-      _toolBoxStateNotifier.didSwitchToZooming();
+      await _toolBoxStateNotifier.didSwitchToZooming();
     }
   }
 
-  void _onPointerUp(PointerUpEvent event) {
+  Future<void> _onPointerUp(PointerUpEvent event) async {
     _pointersOnScreen--;
     _lastPointerUpPosition = event.position;
     if (_isZooming && _pointersOnScreen == 0) {
@@ -66,7 +67,7 @@ class _DrawingCanvasState extends ConsumerState<DrawingCanvas> {
 
     if (_pointersOnScreen == 0 &&
         ref.read(toolBoxStateProvider).currentTool.type == ToolType.PIPETTE) {
-      _toolBoxStateNotifier.didTapUp(_globalToCanvas(_lastPointerUpPosition));
+      await _toolBoxStateNotifier.didTapUp(_globalToCanvas(_lastPointerUpPosition));
     }
   }
 
@@ -76,42 +77,51 @@ class _DrawingCanvasState extends ConsumerState<DrawingCanvas> {
     return canvasBox.globalToLocal(global);
   }
 
-  void _onInteractionStart(ScaleStartDetails details) {
+  Future<void> _onInteractionStart(ScaleStartDetails details) async {
     if (!_isZooming) {
       if (details.pointerCount == 1) {
         _focalPointNotifier.value = details.localFocalPoint;
-        _toolBoxStateNotifier.didTapDown(_globalToCanvas(details.focalPoint));
+        await _toolBoxStateNotifier.didTapDown(_globalToCanvas(details.focalPoint));
       }
     }
   }
 
-  void _onInteractionUpdate(ScaleUpdateDetails details) {
+  Future<void> _onInteractionUpdate(ScaleUpdateDetails details) async {
     if (!_isZooming) {
       if (details.pointerCount == 1) {
         _focalPointNotifier.value = details.localFocalPoint;
-        _toolBoxStateNotifier.didDrag(_globalToCanvas(details.focalPoint));
+        await _toolBoxStateNotifier.didDrag(_globalToCanvas(details.focalPoint));
         ref.read(canvasPainterProvider.notifier).repaint();
       }
     }
   }
 
-  void _onInteractionEnd(ScaleEndDetails details) {
+  Future<void> _onInteractionEnd(ScaleEndDetails details) async {
     if (_wasZooming) {
       _wasZooming = false;
       return;
     }
     if (!_isZooming) {
-      _toolBoxStateNotifier.didTapUp(_globalToCanvas(_lastPointerUpPosition));
-      ref.read(canvasPainterProvider.notifier).repaint();
-      final currentTool = ref.read(toolBoxStateProvider).currentTool;
-      switch (currentTool.type) {
-        case ToolType.LINE:
-          _canvasStateNotifier.resetCanvasWithExistingCommands();
-          break;
-        default:
-          _canvasStateNotifier.updateCachedImage();
-          break;
-      }
+      final canvasPainterNotifier = ref.read(canvasPainterProvider.notifier);
+      final canvasStateNotifier = _canvasStateNotifier;
+      await _toolBoxStateNotifier.didTapUp(
+        _globalToCanvas(_lastPointerUpPosition),
+        afterUp: (currentTool) async {
+          canvasPainterNotifier.repaint();
+          if (currentTool is SmudgeTool &&
+              !currentTool.didAddCommandInLastStroke) {
+            return;
+          }
+          switch (currentTool.type) {
+            case ToolType.LINE:
+              await canvasStateNotifier.resetCanvasWithExistingCommands();
+              break;
+            default:
+              await canvasStateNotifier.updateCachedImage();
+              break;
+          }
+        },
+      );
     }
   }
 
@@ -146,21 +156,21 @@ class _DrawingCanvasState extends ConsumerState<DrawingCanvas> {
       (_, __) => _resetCanvasScale(),
     );
     return Listener(
-      onPointerDown: (event) {
-        _onPointerDown(event);
+      onPointerDown: (event) async {
+        await _onPointerDown(event);
         if (!_isZooming &&
             ref.read(toolBoxStateProvider).currentTool.type ==
                 ToolType.PIPETTE) {
           _focalPointNotifier.value = event.localPosition;
-          _toolBoxStateNotifier.didTapDown(_globalToCanvas(event.position));
+          await _toolBoxStateNotifier.didTapDown(_globalToCanvas(event.position));
         }
       },
-      onPointerMove: (event) {
+      onPointerMove: (event) async {
         if (!_isZooming &&
             ref.read(toolBoxStateProvider).currentTool.type ==
                 ToolType.PIPETTE) {
           _focalPointNotifier.value = event.localPosition;
-          _toolBoxStateNotifier.didDrag(_globalToCanvas(event.position));
+          await _toolBoxStateNotifier.didDrag(_globalToCanvas(event.position));
           ref.read(canvasPainterProvider.notifier).repaint();
         }
       },
@@ -176,22 +186,22 @@ class _DrawingCanvasState extends ConsumerState<DrawingCanvas> {
           interactionEndFrictionCoefficient: double.minPositive,
           panEnabled:
               ref.watch(toolBoxStateProvider).currentTool.type == ToolType.HAND,
-          onInteractionStart: (details) {
+          onInteractionStart: (details) async {
             if (ref.read(toolBoxStateProvider).currentTool.type !=
                 ToolType.PIPETTE) {
-              _onInteractionStart(details);
+              await _onInteractionStart(details);
             }
           },
-          onInteractionUpdate: (details) {
+          onInteractionUpdate: (details) async {
             if (ref.read(toolBoxStateProvider).currentTool.type !=
                 ToolType.PIPETTE) {
-              _onInteractionUpdate(details);
+              await _onInteractionUpdate(details);
             }
           },
-          onInteractionEnd: (details) {
+          onInteractionEnd: (details) async {
             if (ref.read(toolBoxStateProvider).currentTool.type !=
                 ToolType.PIPETTE) {
-              _onInteractionEnd(details);
+              await _onInteractionEnd(details);
             }
           },
           child: Center(

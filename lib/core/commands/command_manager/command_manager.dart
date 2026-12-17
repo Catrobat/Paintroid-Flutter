@@ -16,6 +16,7 @@ import 'package:paintroid/core/tools/line_tool/vertex_stack.dart';
 import 'package:paintroid/core/tools/tool_data.dart';
 import 'package:paintroid/core/commands/command_implementation/graphic/spray_command.dart';
 import 'package:paintroid/core/commands/command_implementation/graphic/color_changed_command.dart';
+import 'package:paintroid/core/commands/command_implementation/graphic/smudge_command.dart';
 
 enum ActionType { UNDO, REDO }
 
@@ -29,9 +30,36 @@ class CommandManager {
 
   final VoidCallback? onUndo;
 
-  void addGraphicCommand(GraphicCommand command) {
-    _redoStack.clear();
+  void addGraphicCommand(GraphicCommand command, {bool clearRedo = true}) {
+    if (clearRedo) _redoStack.clear();
     _undoStack.add(command);
+  }
+
+  bool removeGraphicCommand(GraphicCommand command) {
+    final undoIndex = _undoStack.lastIndexWhere(
+      (entry) => identical(entry, command),
+    );
+    if (undoIndex >= 0) {
+      _undoStack.removeAt(undoIndex);
+      return true;
+    }
+
+    final redoIndex = _redoStack.lastIndexWhere(
+      (entry) => identical(entry, command),
+    );
+    if (redoIndex >= 0) {
+      _redoStack.removeAt(redoIndex);
+      return true;
+    }
+    return false;
+  }
+
+  void commitGraphicCommand(GraphicCommand command) {
+    _redoStack.removeWhere((entry) => identical(entry, command));
+    if (!_undoStack.any((entry) => identical(entry, command))) {
+      _undoStack.add(command);
+    }
+    _redoStack.clear();
   }
 
   void setUndoStack(List<Command> commands) {
@@ -133,6 +161,8 @@ class CommandManager {
       return ToolData.TEXT;
     } else if (command.runtimeType == SprayCommand) {
       return ToolData.SPRAY;
+    } else if (command.runtimeType == SmudgeCommand) {
+      return ToolData.SMUDGE;
     } else if (command.runtimeType == StarShapeCommand) {
       return ToolData.SHAPES;
     } else if (command.runtimeType == HeartShapeCommand) {

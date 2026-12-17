@@ -22,3 +22,6 @@ analyzer:
     - lib/src/**.pb*.dart
     - lib/**.g.dart
     - test/**.mocks.dart
+    - build/**
+    - android/**
+    - ios/**
