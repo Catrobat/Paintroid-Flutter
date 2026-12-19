@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -738,4 +739,120 @@ void main() {
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
     },
   );
+
+  group('Projects loading', () {
+    Future<void> rebuildLandingPage(WidgetTester tester) async {
+      final platformDispatcher = tester.platformDispatcher;
+      addTearDown(platformDispatcher.clearPlatformBrightnessTestValue);
+      platformDispatcher.platformBrightnessTestValue =
+          platformDispatcher.platformBrightness == Brightness.light
+              ? Brightness.dark
+              : Brightness.light;
+      await tester.pump();
+    }
+
+    testWidgets(
+      'Should keep showing the projects when the landing page rebuilds',
+      (tester) async {
+        when(database.projectDAO).thenReturn(dao);
+        when(dao.getProjects()).thenAnswer((_) => Future.value(projects));
+        when(imageService.getProjectPreview(filePath))
+            .thenReturn(Result.ok(testFile.readAsBytesSync()));
+
+        await tester.pumpWidget(sut);
+        await tester.pumpAndSettle();
+        expect(find.byType(ProjectListTile), findsWidgets);
+
+        await rebuildLandingPage(tester);
+
+        expect(find.byType(CircularProgressIndicator), findsNothing);
+        expect(find.byType(ProjectListTile), findsWidgets);
+        verify(dao.getProjects()).called(1);
+      },
+    );
+
+    testWidgets(
+      'Should not restart loading the projects when the landing page rebuilds',
+      (tester) async {
+        final projectsCompleter = Completer<List<Project>>();
+        when(database.projectDAO).thenReturn(dao);
+        when(dao.getProjects()).thenAnswer((_) => projectsCompleter.future);
+        when(imageService.getProjectPreview(filePath))
+            .thenReturn(Result.ok(testFile.readAsBytesSync()));
+
+        await tester.pumpWidget(sut);
+        await tester.pump();
+        await tester.pump();
+        expect(find.byType(CircularProgressIndicator), findsOneWidget);
+
+        await rebuildLandingPage(tester);
+        await rebuildLandingPage(tester);
+
+        expect(find.byType(CircularProgressIndicator), findsOneWidget);
+        verify(dao.getProjects()).called(1);
+
+        projectsCompleter.complete(projects);
+        await tester.pumpAndSettle();
+
+        expect(find.byType(CircularProgressIndicator), findsNothing);
+        expect(find.byType(ProjectListTile), findsWidgets);
+      },
+    );
+
+    testWidgets(
+      'Should load the projects again on the next rebuild when loading failed',
+      (tester) async {
+        final failingProjectsCompleter = Completer<List<Project>>();
+        final projectsFutures = [
+          failingProjectsCompleter.future,
+          Future.value(projects),
+        ];
+        when(database.projectDAO).thenReturn(dao);
+        when(dao.getProjects()).thenAnswer((_) => projectsFutures.removeAt(0));
+        when(imageService.getProjectPreview(filePath))
+            .thenReturn(Result.ok(testFile.readAsBytesSync()));
+
+        await tester.pumpWidget(sut);
+        await tester.pump();
+        await tester.pump();
+        failingProjectsCompleter
+            .completeError(Exception('Could not load the projects'));
+        await tester.pump();
+        expect(find.byType(CircularProgressIndicator), findsOneWidget);
+        expect(find.byType(ProjectListTile), findsNothing);
+
+        await rebuildLandingPage(tester);
+        await tester.pumpAndSettle();
+
+        expect(find.byType(CircularProgressIndicator), findsNothing);
+        expect(find.byType(ProjectListTile), findsWidgets);
+        verify(dao.getProjects()).called(2);
+      },
+    );
+
+    testWidgets(
+      'Should load the projects again when the database is invalidated',
+      (tester) async {
+        final projectsFutures = [
+          Future.value(projects),
+          Future.value(projects.sublist(0, 2)),
+        ];
+        when(database.projectDAO).thenReturn(dao);
+        when(dao.getProjects()).thenAnswer((_) => projectsFutures.removeAt(0));
+        when(imageService.getProjectPreview(filePath))
+            .thenReturn(Result.ok(testFile.readAsBytesSync()));
+
+        await tester.pumpWidget(sut);
+        await tester.pumpAndSettle();
+        expect(find.byType(ProjectListTile), findsNWidgets(4));
+
+        ProviderScope.containerOf(tester.element(find.byType(App)))
+            .invalidate(ProjectDatabase.provider);
+        await tester.pumpAndSettle();
+
+        expect(find.byType(ProjectListTile), findsNWidgets(1));
+        verify(dao.getProjects()).called(2);
+      },
+    );
+  });
 }
