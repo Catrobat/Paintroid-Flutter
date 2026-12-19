@@ -80,6 +80,9 @@ void main() {
           case OverflowMenuOption.saveProject:
             label = localizations.menuSaveProject;
             break;
+          case OverflowMenuOption.share:
+            label = localizations.menuShare;
+            break;
         }
         expect(find.text(label), findsOneWidget,
             reason: 'Menu item $label should be visible');

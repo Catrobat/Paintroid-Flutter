@@ -1,0 +1,88 @@
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:oxidized/oxidized.dart';
+import 'package:paintroid/core/localization/app_localizations.dart';
+import 'package:paintroid/core/providers/object/share_service.dart';
+import 'package:paintroid/core/utils/failure.dart';
+import 'package:paintroid/ui/pages/workspace_page/workspace_page.dart';
+import 'package:paintroid/ui/theme/theme.dart';
+
+class FakeShareService implements IShareService {
+  final sharedFileNames = <String>[];
+  final sharedData = <Uint8List>[];
+
+  @override
+  Future<Result<Unit, Failure>> shareFile(
+    String fileName,
+    Uint8List data, {
+    Rect? sharePositionOrigin,
+  }) async {
+    sharedFileNames.add(fileName);
+    sharedData.add(data);
+    return const Result.ok(unit);
+  }
+}
+
+void main() {
+  late FakeShareService fakeShareService;
+  late Widget sut;
+
+  setUp(() {
+    fakeShareService = FakeShareService();
+    final lightTheme = LightPaintroidThemeData();
+    final darkTheme = DarkPaintroidThemeData();
+
+    sut = ProviderScope(
+      overrides: [IShareService.provider.overrideWithValue(fakeShareService)],
+      child: PaintroidTheme(
+        lightTheme: lightTheme,
+        darkTheme: darkTheme,
+        child: MaterialApp(
+          theme: lightTheme.materialThemeData,
+          darkTheme: darkTheme.materialThemeData,
+          home: const WorkspacePage(),
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
+          ],
+        ),
+      ),
+    );
+  });
+
+  testWidgets('Should show a Share option in the overflow menu', (
+    tester,
+  ) async {
+    await tester.pumpWidget(sut);
+    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Share'), findsOneWidget);
+  });
+
+  testWidgets('Should share the drawn image as a png when Share is tapped', (
+    tester,
+  ) async {
+    await tester.pumpWidget(sut);
+    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Share'));
+    await tester.pumpAndSettle();
+    // Rendering and png encoding need real async work to finish.
+    for (var i = 0; i < 50 && fakeShareService.sharedData.isEmpty; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await tester.pump();
+    }
+
+    expect(fakeShareService.sharedFileNames, ['image.png']);
+    final pngSignature = [0x89, 0x50, 0x4E, 0x47];
+    expect(fakeShareService.sharedData.single.sublist(0, 4), pngSignature);
+  });
+}

@@ -64,6 +64,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get menuSaveProject => 'Projekt speichern';
 
   @override
+  String get menuShare => 'Teilen';
+
+  @override
   String get menuLoadImage => 'Bild laden';
 
   @override

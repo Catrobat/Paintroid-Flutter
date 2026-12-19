@@ -200,6 +200,12 @@ abstract class AppLocalizations {
   /// **'Save project'**
   String get menuSaveProject;
 
+  /// No description provided for @menuShare.
+  ///
+  /// In en, this message translates to:
+  /// **'Share'**
+  String get menuShare;
+
   /// No description provided for @menuLoadImage.
   ///
   /// In en, this message translates to:

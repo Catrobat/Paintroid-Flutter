@@ -17,6 +17,7 @@ import 'package:paintroid/core/providers/object/load_image_from_photo_library.da
 import 'package:paintroid/core/providers/object/render_image_for_export.dart';
 import 'package:paintroid/core/providers/object/save_as_catrobat_image.dart';
 import 'package:paintroid/core/providers/object/save_as_raster_image.dart';
+import 'package:paintroid/core/providers/object/share_image.dart';
 import 'package:paintroid/core/providers/state/app_bar_provider.dart';
 import 'package:paintroid/core/providers/state/canvas_state_provider.dart';
 import 'package:paintroid/core/providers/state/workspace_state_notifier.dart';
@@ -107,6 +108,30 @@ class IOHandler {
       return true;
     }
     return false;
+  }
+
+  /// Returns [true] if the share sheet was opened with the current image
+  Future<bool> shareImage(BuildContext context) async {
+    final box = context.findRenderObject() as RenderBox?;
+    final sharePositionOrigin =
+        box != null ? box.localToGlobal(Offset.zero) & box.size : null;
+    final projectName = ref.read(
+      workspaceStateProvider.select((state) => state.loadedProject?.name),
+    );
+    final name =
+        (projectName == null || projectName.isEmpty) ? 'image' : projectName;
+
+    final image = await ref.read(RenderImageForExport.provider).call();
+    final result = await ref
+        .read(ShareImage.provider)
+        .call(name, image, sharePositionOrigin: sharePositionOrigin);
+    return result.when(
+      ok: (_) => true,
+      err: (failure) {
+        ToastUtils.showShortToast(message: failure.message);
+        return false;
+      },
+    );
   }
 
   /// Returns [true] if -
