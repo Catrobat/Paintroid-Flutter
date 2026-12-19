@@ -4,14 +4,13 @@
 
 // ignore_for_file: no_leading_underscores_for_library_prefixes
 import 'dart:async' as _i4;
-import 'dart:typed_data' as _i7;
-import 'dart:ui' as _i5;
+import 'dart:typed_data' as _i6;
+import 'dart:ui' as _i7;
 
 import 'package:mockito/mockito.dart' as _i1;
 import 'package:oxidized/oxidized.dart' as _i2;
-import 'package:paintroid/core/providers/object/image_service.dart' as _i3;
-import 'package:paintroid/core/providers/object/share_service.dart' as _i8;
-import 'package:paintroid/core/utils/failure.dart' as _i6;
+import 'package:paintroid/core/providers/object/share_service.dart' as _i3;
+import 'package:paintroid/core/utils/failure.dart' as _i5;
 
 // ignore_for_file: type=lint
 // ignore_for_file: avoid_redundant_argument_values
@@ -37,106 +36,19 @@ class _FakeResult_0<T extends Object, E extends Object> extends _i1.SmartFake
         );
 }
 
-/// A class which mocks [IImageService].
-///
-/// See the documentation for Mockito's code generation for more information.
-class MockIImageService extends _i1.Mock implements _i3.IImageService {
-  MockIImageService() {
-    _i1.throwOnMissingStub(this);
-  }
-
-  @override
-  _i4.Future<_i2.Result<_i5.Image, _i6.Failure>> import(
-          _i7.Uint8List? fileData) =>
-      (super.noSuchMethod(
-        Invocation.method(
-          #import,
-          [fileData],
-        ),
-        returnValue: _i4.Future<_i2.Result<_i5.Image, _i6.Failure>>.value(
-            _FakeResult_0<_i5.Image, _i6.Failure>(
-          this,
-          Invocation.method(
-            #import,
-            [fileData],
-          ),
-        )),
-      ) as _i4.Future<_i2.Result<_i5.Image, _i6.Failure>>);
-
-  @override
-  _i4.Future<_i2.Result<_i7.Uint8List, _i6.Failure>> exportAsJpg(
-    _i5.Image? image,
-    int? quality,
-  ) =>
-      (super.noSuchMethod(
-        Invocation.method(
-          #exportAsJpg,
-          [
-            image,
-            quality,
-          ],
-        ),
-        returnValue: _i4.Future<_i2.Result<_i7.Uint8List, _i6.Failure>>.value(
-            _FakeResult_0<_i7.Uint8List, _i6.Failure>(
-          this,
-          Invocation.method(
-            #exportAsJpg,
-            [
-              image,
-              quality,
-            ],
-          ),
-        )),
-      ) as _i4.Future<_i2.Result<_i7.Uint8List, _i6.Failure>>);
-
-  @override
-  _i4.Future<_i2.Result<_i7.Uint8List, _i6.Failure>> exportAsPng(
-          _i5.Image? image) =>
-      (super.noSuchMethod(
-        Invocation.method(
-          #exportAsPng,
-          [image],
-        ),
-        returnValue: _i4.Future<_i2.Result<_i7.Uint8List, _i6.Failure>>.value(
-            _FakeResult_0<_i7.Uint8List, _i6.Failure>(
-          this,
-          Invocation.method(
-            #exportAsPng,
-            [image],
-          ),
-        )),
-      ) as _i4.Future<_i2.Result<_i7.Uint8List, _i6.Failure>>);
-
-  @override
-  _i2.Result<_i7.Uint8List, _i6.Failure> getProjectPreview(String? path) =>
-      (super.noSuchMethod(
-        Invocation.method(
-          #getProjectPreview,
-          [path],
-        ),
-        returnValue: _FakeResult_0<_i7.Uint8List, _i6.Failure>(
-          this,
-          Invocation.method(
-            #getProjectPreview,
-            [path],
-          ),
-        ),
-      ) as _i2.Result<_i7.Uint8List, _i6.Failure>);
-}
-
 /// A class which mocks [IShareService].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockIShareService extends _i1.Mock implements _i8.IShareService {
+class MockIShareService extends _i1.Mock implements _i3.IShareService {
   MockIShareService() {
     _i1.throwOnMissingStub(this);
   }
 
   @override
-  _i4.Future<_i2.Result<_i2.Unit, _i6.Failure>> shareFile(
+  _i4.Future<_i2.Result<_i2.Unit, _i5.Failure>> shareFile(
     String? fileName,
-    _i7.Uint8List? data, {
-    _i5.Rect? sharePositionOrigin,
+    _i6.Uint8List? data, {
+    _i7.Rect? sharePositionOrigin,
   }) =>
       (super.noSuchMethod(
         Invocation.method(
@@ -147,8 +59,8 @@ class MockIShareService extends _i1.Mock implements _i8.IShareService {
           ],
           {#sharePositionOrigin: sharePositionOrigin},
         ),
-        returnValue: _i4.Future<_i2.Result<_i2.Unit, _i6.Failure>>.value(
-            _FakeResult_0<_i2.Unit, _i6.Failure>(
+        returnValue: _i4.Future<_i2.Result<_i2.Unit, _i5.Failure>>.value(
+            _FakeResult_0<_i2.Unit, _i5.Failure>(
           this,
           Invocation.method(
             #shareFile,
@@ -159,5 +71,5 @@ class MockIShareService extends _i1.Mock implements _i8.IShareService {
             {#sharePositionOrigin: sharePositionOrigin},
           ),
         )),
-      ) as _i4.Future<_i2.Result<_i2.Unit, _i6.Failure>>);
+      ) as _i4.Future<_i2.Result<_i2.Unit, _i5.Failure>>);
 }

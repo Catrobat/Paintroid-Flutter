@@ -118,13 +118,20 @@ class IOHandler {
     final projectName = ref.read(
       workspaceStateProvider.select((state) => state.loadedProject?.name),
     );
-    final name =
-        (projectName == null || projectName.isEmpty) ? 'image' : projectName;
 
-    final image = await ref.read(RenderImageForExport.provider).call();
-    final result = await ref
-        .read(ShareImage.provider)
-        .call(name, image, sharePositionOrigin: sharePositionOrigin);
+    // Show loading only while the png is made: on iOS the share call
+    // itself waits until the share sheet is closed.
+    final png = await ref
+        .read(workspaceStateProvider.notifier)
+        .performIOTask(() async {
+      final image = await ref.read(RenderImageForExport.provider).call();
+      return ref.read(IImageService.provider).exportAsPng(image);
+    });
+    final result = await png.andThenAsync(
+      (bytes) => ref
+          .read(ShareImage.provider)
+          .call(projectName, bytes, sharePositionOrigin: sharePositionOrigin),
+    );
     return result.when(
       ok: (_) => true,
       err: (failure) {

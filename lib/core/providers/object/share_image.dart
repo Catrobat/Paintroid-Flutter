@@ -1,38 +1,46 @@
+import 'dart:typed_data';
 import 'dart:ui';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart' show Provider;
 import 'package:oxidized/oxidized.dart';
 
-import 'package:paintroid/core/providers/object/image_service.dart';
 import 'package:paintroid/core/providers/object/share_service.dart';
 import 'package:paintroid/core/utils/failure.dart';
 
 class ShareImage {
-  final IImageService imageService;
   final IShareService shareService;
+  final DateTime Function() _clock;
 
-  const ShareImage(this.imageService, this.shareService);
+  ShareImage(this.shareService, {DateTime Function()? clock})
+    : _clock = clock ?? DateTime.now;
 
   static final provider = Provider((ref) {
-    final imageService = ref.watch(IImageService.provider);
     final shareService = ref.watch(IShareService.provider);
-    return ShareImage(imageService, shareService);
+    return ShareImage(shareService);
   });
 
-  /// Exports [image] as a png called [name].png and opens the share sheet.
+  /// Opens the share sheet with [pngBytes].
+  ///
+  /// The file is named after [projectName], or gets a timestamped name
+  /// like `image_20260307_090504.png` when there is no project name.
   Future<Result<Unit, Failure>> call(
-    String name,
-    Image image, {
+    String? projectName,
+    Uint8List pngBytes, {
     Rect? sharePositionOrigin,
-  }) async {
-    return await imageService
-        .exportAsPng(image)
-        .andThenAsync(
-          (imageBytes) => shareService.shareFile(
-            '$name.png',
-            imageBytes,
-            sharePositionOrigin: sharePositionOrigin,
-          ),
-        );
+  }) {
+    return shareService.shareFile(
+      '${_fileNameFor(projectName)}.png',
+      pngBytes,
+      sharePositionOrigin: sharePositionOrigin,
+    );
+  }
+
+  String _fileNameFor(String? projectName) {
+    if (projectName != null && projectName.isNotEmpty) return projectName;
+    final now = _clock();
+    String two(int value) => value.toString().padLeft(2, '0');
+    final date = '${now.year}${two(now.month)}${two(now.day)}';
+    final time = '${two(now.hour)}${two(now.minute)}${two(now.second)}';
+    return 'image_${date}_$time';
   }
 }

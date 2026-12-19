@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:oxidized/oxidized.dart';
 import 'package:paintroid/core/localization/app_localizations.dart';
 import 'package:paintroid/core/providers/object/share_service.dart';
+import 'package:paintroid/core/providers/state/workspace_state_notifier.dart';
 import 'package:paintroid/core/utils/failure.dart';
 import 'package:paintroid/ui/pages/workspace_page/workspace_page.dart';
 import 'package:paintroid/ui/theme/theme.dart';
@@ -14,6 +15,8 @@ import 'package:paintroid/ui/theme/theme.dart';
 class FakeShareService implements IShareService {
   final sharedFileNames = <String>[];
   final sharedData = <Uint8List>[];
+  bool Function()? isLoadingNow;
+  final loadingWhenShared = <bool>[];
 
   @override
   Future<Result<Unit, Failure>> shareFile(
@@ -23,6 +26,8 @@ class FakeShareService implements IShareService {
   }) async {
     sharedFileNames.add(fileName);
     sharedData.add(data);
+    final isLoading = isLoadingNow;
+    if (isLoading != null) loadingWhenShared.add(isLoading());
     return const Result.ok(unit);
   }
 }
@@ -81,8 +86,41 @@ void main() {
       await tester.pump();
     }
 
-    expect(fakeShareService.sharedFileNames, ['image.png']);
+    expect(
+      fakeShareService.sharedFileNames.single,
+      matches(RegExp(r'^image_\d{8}_\d{6}\.png$')),
+    );
     final pngSignature = [0x89, 0x50, 0x4E, 0x47];
     expect(fakeShareService.sharedData.single.sublist(0, 4), pngSignature);
+  });
+
+  testWidgets('Should show loading while exporting but not while sharing', (
+    tester,
+  ) async {
+    await tester.pumpWidget(sut);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(WorkspacePage)),
+    );
+    final loadingStates = <bool>[];
+    container.listen<bool>(
+      workspaceStateProvider.select((state) => state.isPerformingIOTask),
+      (_, isLoading) => loadingStates.add(isLoading),
+    );
+    fakeShareService.isLoadingNow = () =>
+        container.read(workspaceStateProvider).isPerformingIOTask;
+
+    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Share'));
+    await tester.pumpAndSettle();
+    for (var i = 0; i < 50 && fakeShareService.sharedData.isEmpty; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await tester.pump();
+    }
+
+    expect(loadingStates, [true, false]);
+    expect(fakeShareService.loadingWhenShared, [false]);
   });
 }

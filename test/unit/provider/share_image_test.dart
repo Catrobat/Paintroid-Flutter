@@ -7,67 +7,52 @@ import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
 import 'package:oxidized/oxidized.dart';
 
-import 'package:paintroid/core/providers/object/image_service.dart';
 import 'package:paintroid/core/providers/object/share_image.dart';
 import 'package:paintroid/core/providers/object/share_service.dart';
 import 'package:paintroid/core/utils/failure.dart';
 import 'share_image_test.mocks.dart';
 
-class FakeImage extends Fake implements Image {}
-
 class FakeFailure extends Fake implements Failure {}
 
-@GenerateMocks([IImageService, IShareService])
+@GenerateMocks([IShareService])
 void main() {
-  late FakeImage fakeImage;
   late Uint8List fakeBytes;
-  late MockIImageService mockImageService;
   late MockIShareService mockShareService;
   late ShareImage sut;
+  final fixedNow = DateTime(2026, 3, 7, 9, 5, 4);
 
   setUp(() {
-    fakeImage = FakeImage();
     fakeBytes = Uint8List(12);
-    mockImageService = MockIImageService();
     mockShareService = MockIShareService();
-    sut = ShareImage(mockImageService, mockShareService);
+    sut = ShareImage(mockShareService, clock: () => fixedNow);
+    when(
+      mockShareService.shareFile(
+        any,
+        any,
+        sharePositionOrigin: anyNamed('sharePositionOrigin'),
+      ),
+    ).thenAnswer((_) async => const Result.ok(unit));
   });
 
   test('Should provide ShareImage with correct dependencies', () {
     final container = ProviderContainer(
-      overrides: [
-        IImageService.provider.overrideWithValue(mockImageService),
-        IShareService.provider.overrideWithValue(mockShareService),
-      ],
+      overrides: [IShareService.provider.overrideWithValue(mockShareService)],
     );
     final shareImage = container.read(ShareImage.provider);
-    expect(shareImage.imageService, mockImageService);
     expect(shareImage.shareService, mockShareService);
-    verifyZeroInteractions(mockImageService);
     verifyZeroInteractions(mockShareService);
   });
 
-  test('Should share the image as png with the given name', () async {
+  test('Should share png named after the project', () async {
     const origin = Rect.fromLTWH(1, 2, 3, 4);
-    when(
-      mockImageService.exportAsPng(fakeImage),
-    ).thenAnswer((_) async => Result.ok(fakeBytes));
-    when(
-      mockShareService.shareFile(
-        'myDrawing.png',
-        fakeBytes,
-        sharePositionOrigin: origin,
-      ),
-    ).thenAnswer((_) async => const Result.ok(unit));
 
     final result = await sut.call(
       'myDrawing',
-      fakeImage,
+      fakeBytes,
       sharePositionOrigin: origin,
     );
 
     expect(result.unwrap(), unit);
-    verify(mockImageService.exportAsPng(fakeImage));
     verify(
       mockShareService.shareFile(
         'myDrawing.png',
@@ -75,32 +60,28 @@ void main() {
         sharePositionOrigin: origin,
       ),
     );
-    verifyNoMoreInteractions(mockImageService);
     verifyNoMoreInteractions(mockShareService);
   });
 
-  test('Should not open the share sheet when png export fails', () async {
-    final failure = FakeFailure();
-    when(
-      mockImageService.exportAsPng(fakeImage),
-    ).thenAnswer((_) async => Result.err(failure));
+  test('Should use a timestamped name when there is no project', () async {
+    await sut.call(null, fakeBytes);
 
-    final result = await sut.call('myDrawing', fakeImage);
+    verify(mockShareService.shareFile('image_20260307_090504.png', fakeBytes));
+  });
 
-    expect(result.unwrapErr(), failure);
-    verifyZeroInteractions(mockShareService);
+  test('Should use a timestamped name when project name is empty', () async {
+    await sut.call('', fakeBytes);
+
+    verify(mockShareService.shareFile('image_20260307_090504.png', fakeBytes));
   });
 
   test('Should return the failure when sharing fails', () async {
     final failure = FakeFailure();
     when(
-      mockImageService.exportAsPng(fakeImage),
-    ).thenAnswer((_) async => Result.ok(fakeBytes));
-    when(
       mockShareService.shareFile('myDrawing.png', fakeBytes),
     ).thenAnswer((_) async => Result.err(failure));
 
-    final result = await sut.call('myDrawing', fakeImage);
+    final result = await sut.call('myDrawing', fakeBytes);
 
     expect(result.unwrapErr(), failure);
   });
