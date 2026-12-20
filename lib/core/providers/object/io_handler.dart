@@ -126,7 +126,8 @@ class IOHandler {
       () async {
         try {
           final image = await ref.read(RenderImageForExport.provider).call();
-          return ref.read(IImageService.provider).exportAsPng(image);
+          final png = await ref.read(IImageService.provider).exportAsPng(image);
+          return png.mapErr<Failure>((_) => ShareImageFailure.unidentified);
         } catch (_) {
           return const Result<Uint8List, Failure>.err(
             ShareImageFailure.unidentified,
