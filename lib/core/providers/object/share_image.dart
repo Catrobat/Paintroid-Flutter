@@ -38,7 +38,7 @@ class ShareImage {
 
   String _fileNameFor(String? projectName) {
     final safeName = (projectName ?? '')
-        .replaceAll(RegExp(r'[/\\:*?"<>|]'), '_')
+        .replaceAll(RegExp(r'[/\\:*?"<>|\x00-\x1F\x7F]'), '_')
         .replaceFirst(RegExp(r'^[.\s]+'), '')
         .trim();
     if (safeName.isNotEmpty) return safeName;

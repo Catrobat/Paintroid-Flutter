@@ -92,6 +92,12 @@ void main() {
     verify(mockShareService.shareFile('my_dra_wing.png', fakeBytes));
   });
 
+  test('Should replace control characters in project name', () async {
+    await sut.call('my\ndrawing\t1', fakeBytes);
+
+    verify(mockShareService.shareFile('my_drawing_1.png', fakeBytes));
+  });
+
   test(
     'Should use a timestamped name when project name is only dots',
     () async {

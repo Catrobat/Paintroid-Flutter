@@ -122,18 +122,18 @@ class IOHandler {
 
     // Show loading only while the png is made: on iOS the share call
     // itself waits until the share sheet is closed.
-    final png = await ref
-        .read(workspaceStateProvider.notifier)
-        .performIOTask(() async {
-      try {
-        final image = await ref.read(RenderImageForExport.provider).call();
-        return ref.read(IImageService.provider).exportAsPng(image);
-      } catch (_) {
-        return const Result<Uint8List, Failure>.err(
-          ShareImageFailure.unidentified,
-        );
-      }
-    });
+    final png = await ref.read(workspaceStateProvider.notifier).performIOTask(
+      () async {
+        try {
+          final image = await ref.read(RenderImageForExport.provider).call();
+          return ref.read(IImageService.provider).exportAsPng(image);
+        } catch (_) {
+          return const Result<Uint8List, Failure>.err(
+            ShareImageFailure.unidentified,
+          );
+        }
+      },
+    );
     final result = await png.andThenAsync(
       (bytes) => ref
           .read(ShareImage.provider)
