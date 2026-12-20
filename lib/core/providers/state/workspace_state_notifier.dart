@@ -41,9 +41,11 @@ class WorkspaceStateProvider extends _$WorkspaceStateProvider {
 
   Future<T> performIOTask<T>(Future<T> Function() task) async {
     state = state.copyWith(isPerformingIOTask: true);
-    final result = await task();
-    state = state.copyWith(isPerformingIOTask: false);
-    return result;
+    try {
+      return await task();
+    } finally {
+      state = state.copyWith(isPerformingIOTask: false);
+    }
   }
 
   void toggleFullscreen(bool isEnabled) {

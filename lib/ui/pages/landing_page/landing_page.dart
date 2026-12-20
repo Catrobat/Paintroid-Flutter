@@ -69,7 +69,8 @@ class _LandingPageState extends ConsumerState<LandingPage> {
       if (!shouldContinue) return;
     }
 
-    ref.read(workspaceStateProvider.notifier).performIOTask(() async {
+    final imageLoaded =
+        await ref.read(workspaceStateProvider.notifier).performIOTask(() async {
       try {
         final platform = const MethodChannel('org.catrobat.paintroid/file_handler');
         final Uint8List? imageBytes = await platform.invokeMethod('getFileBytes', {'uri': uri});
@@ -78,19 +79,23 @@ class _LandingPageState extends ConsumerState<LandingPage> {
           _clearCanvas();
           final ui.Image image = await decodeImageFromList(imageBytes);
           ref.read(canvasStateProvider.notifier).setBackgroundImage(image);
-          if (!mounted) return;
-          final currentRoute = ModalRoute.of(context)?.settings.name;
-          if (currentRoute != '/PocketPaint') {
-             await _navigateToPocketPaint();
-          } else {
-             setState(() {});
-          }
+          return true;
         }
       } catch (e) {
         log('error in loading file from Intent: $e');
         ToastUtils.showShortToast(message: 'failed to open image from file.');
       }
+      return false;
     });
+
+    // Open the workspace after the IO task, so its loading overlay is gone.
+    if (!imageLoaded || !mounted) return;
+    final currentRoute = ModalRoute.of(context)?.settings.name;
+    if (currentRoute != '/PocketPaint') {
+      await _navigateToPocketPaint();
+    } else {
+      setState(() {});
+    }
   }
 
   Future<List<Project>> _getProjects() async {
