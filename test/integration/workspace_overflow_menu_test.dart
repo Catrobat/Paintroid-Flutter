@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
-import 'package:paintroid/app.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:integration_test/integration_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:paintroid/app.dart';
+import 'package:paintroid/core/database/project_dao.dart';
+import 'package:paintroid/core/database/project_database.dart';
+import 'package:paintroid/core/localization/app_localizations.dart';
+import 'package:paintroid/core/models/database/project.dart';
 import 'package:paintroid/core/tools/tool_data.dart';
 import 'package:paintroid/core/utils/color_utils.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:integration_test/integration_test.dart';
-import 'package:paintroid/core/localization/app_localizations.dart';
 import 'package:paintroid/ui/pages/landing_page/landing_page.dart';
 import 'package:paintroid/ui/pages/workspace_page/components/bottom_bar/tool_options/tool_options.dart';
 import 'package:paintroid/ui/pages/workspace_page/components/drawing_surface/drawing_canvas.dart';
@@ -15,6 +19,18 @@ import 'package:paintroid/ui/shared/dialogs/save_image_dialog.dart';
 
 import '../utils/canvas_positions.dart';
 import '../utils/ui_interaction.dart';
+
+class _FakeProjectDAO extends Fake implements ProjectDAO {
+  @override
+  Future<List<Project>> getProjects() async => const [];
+}
+
+class _FakeProjectDatabase extends Fake implements ProjectDatabase {
+  final ProjectDAO _dao = _FakeProjectDAO();
+
+  @override
+  ProjectDAO get projectDAO => _dao;
+}
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -26,7 +42,12 @@ void main() {
   late AppLocalizations localizations;
 
   setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    final fakeDatabase = _FakeProjectDatabase();
     sut = ProviderScope(
+      overrides: [
+        ProjectDatabase.provider.overrideWith((ref) async => fakeDatabase),
+      ],
       child: App(
         showOnboardingPage: false,
       ),
@@ -141,6 +162,13 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(SaveImageDialog), findsOneWidget);
+      final field = tester.widget<TextFormField>(
+        find.descendant(
+          of: find.byType(SaveImageDialog),
+          matching: find.byType(TextFormField),
+        ),
+      );
+      expect(field.controller?.text, 'image1');
     });
   }
 
@@ -154,6 +182,13 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(SaveImageDialog), findsOneWidget);
+      final field = tester.widget<TextFormField>(
+        find.descendant(
+          of: find.byType(SaveImageDialog),
+          matching: find.byType(TextFormField),
+        ),
+      );
+      expect(field.controller?.text, 'project1');
     });
   }
 

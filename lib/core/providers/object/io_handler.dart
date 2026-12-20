@@ -10,6 +10,7 @@ import 'package:paintroid/core/enums/image_format.dart';
 import 'package:paintroid/core/enums/image_location.dart';
 import 'package:paintroid/core/models/catrobat_image.dart';
 import 'package:paintroid/core/models/image_meta_data.dart';
+import 'package:paintroid/core/providers/object/default_save_name_service.dart';
 import 'package:paintroid/core/providers/object/file_service.dart';
 import 'package:paintroid/core/providers/object/image_service.dart';
 import 'package:paintroid/core/providers/object/load_image_from_file_manager.dart';
@@ -42,12 +43,22 @@ class IOHandler {
   /// Returns [true] if the image was saved successfully
   Future<bool> saveImage(BuildContext context) async {
     final workspaceStateNotifier = ref.read(workspaceStateProvider.notifier);
-    final imageMetaData = await showSaveImageDialog(context, false);
+    final defaultNameService = ref.read(DefaultSaveNameService.provider);
+    final suggestedName = await defaultNameService.nextImageName();
+    if (!context.mounted) return false;
+    final imageMetaData = await showSaveImageDialog(
+      context,
+      false,
+      initialName: suggestedName,
+    );
     if (imageMetaData == null) {
       return false;
     }
     final isFileSaved = await workspaceStateNotifier
         .performIOTask(() => _saveImageWith(imageMetaData));
+    if (isFileSaved) {
+      await defaultNameService.recordSavedImageName(imageMetaData.name);
+    }
 
     return isFileSaved;
   }
@@ -59,9 +70,15 @@ class IOHandler {
       workspaceStateProvider.select((state) => state.loadedProject),
     );
 
-
     if (project == null || project.name == '') {
-      imageData = await showSaveImageDialog(context, true);
+      final suggestedName =
+          await ref.read(DefaultSaveNameService.provider).nextProjectName();
+      if (!context.mounted) return false;
+      imageData = await showSaveImageDialog(
+        context,
+        true,
+        initialName: suggestedName,
+      );
     } else {
       imageData = CatrobatImageMetaData(project.name);
     }
