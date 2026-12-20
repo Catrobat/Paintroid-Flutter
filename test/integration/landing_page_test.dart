@@ -14,10 +14,12 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:paintroid/app.dart';
 import 'package:paintroid/core/database/project_dao.dart';
 import 'package:paintroid/core/database/project_database.dart';
+import 'package:paintroid/core/enums/image_format.dart';
 import 'package:paintroid/core/models/database/project.dart';
 import 'package:paintroid/core/providers/object/device_service.dart';
 import 'package:paintroid/core/providers/object/file_service.dart';
 import 'package:paintroid/core/providers/object/image_service.dart';
+import 'package:paintroid/core/providers/object/permission_service.dart';
 import 'package:paintroid/core/providers/state/canvas_state_provider.dart';
 import 'package:paintroid/ui/pages/landing_page/components/main_overflow_menu.dart';
 import 'package:paintroid/ui/pages/landing_page/components/project_overflow_menu.dart';
@@ -33,6 +35,12 @@ import 'landing_page_test.mocks.dart';
 import '../utils/ui_interaction.dart';
 import '../utils/canvas_positions.dart';
 import 'package:paintroid/core/tools/tool_data.dart';
+
+class _FakeGrantedPermissionService extends Fake
+    implements IPermissionService {
+  @override
+  Future<bool> requestAccessToSharedFileStorage() async => true;
+}
 
 @GenerateMocks(
     [ProjectDatabase, ProjectDAO, IImageService, IFileService, IDeviceService])
@@ -454,8 +462,10 @@ void main() {
       await tester.tap(find.text(localizations.menuSaveProject));
       await tester.pumpAndSettle();
 
-      final projectNameField =
-          find.widgetWithText(TextFormField, localizations.dialogSaveProjectName);
+      final projectNameField = find.descendant(
+        of: find.byType(SaveImageDialog),
+        matching: find.byType(TextFormField),
+      );
       await tester.enterText(projectNameField, projectName);
       await tester.tap(find.widgetWithText(TextButton, localizations.saveButtonText.toUpperCase()));
       await tester.pumpAndSettle();
@@ -497,8 +507,10 @@ void main() {
       await tester.tap(find.text(localizations.menuSaveProject));
       await tester.pumpAndSettle();
 
-      final projectNameField =
-          find.widgetWithText(TextFormField, localizations.dialogSaveProjectName);
+      final projectNameField = find.descendant(
+        of: find.byType(SaveImageDialog),
+        matching: find.byType(TextFormField),
+      );
       await tester.enterText(projectNameField, projectName);
       await tester.tap(find.widgetWithText(TextButton, localizations.saveButtonText.toUpperCase()));
       await tester.pumpAndSettle();
@@ -523,8 +535,10 @@ void main() {
     testWidgets(
           '[LANDING_PAGE]: Should show save project with new project and unsaved changes on return',
           (WidgetTester tester) async {
+      when(mockDao.getProjects()).thenAnswer((_) => Future.value([]));
       UIInteraction.initialize(tester);
       await tester.pumpWidget(sut);
+      await initializeAppAndLocalizations(tester);
       await UIInteraction.createNewImage();
       await tester.pumpAndSettle();
 
@@ -537,8 +551,15 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(TextButton, localizations.saveButtonText.toUpperCase()));
       await tester.pumpAndSettle();
-      
+
       expect(find.byType(SaveImageDialog), findsOneWidget);
+      final field = tester.widget<TextFormField>(
+        find.descendant(
+          of: find.byType(SaveImageDialog),
+          matching: find.byType(TextFormField),
+        ),
+      );
+      expect(field.controller?.text, 'project1');
     });
   }
 
@@ -557,6 +578,7 @@ void main() {
 
       UIInteraction.initialize(tester);
       await tester.pumpWidget(sut);
+      await initializeAppAndLocalizations(tester);
       await UIInteraction.createNewImage();
       await tester.pumpAndSettle();
 
@@ -569,13 +591,132 @@ void main() {
       await tester.tap(find.widgetWithText(TextButton, localizations.saveButtonText.toUpperCase()));
       await tester.pumpAndSettle();
 
-      final projectNameField =
-          find.widgetWithText(TextFormField, localizations.dialogSaveProjectName);
+      final projectNameField = find.descendant(
+        of: find.byType(SaveImageDialog),
+        matching: find.byType(TextFormField),
+      );
       await tester.enterText(projectNameField, projectName);
       await tester.tap(find.widgetWithText(TextButton, localizations.saveButtonText.toUpperCase()));
       await tester.pumpAndSettle();
 
       expect(find.widgetWithText(GenericDialog, localizations.overwriteButtonText.toUpperCase()), findsOneWidget);
+    });
+  }
+
+  if (testID == -1 || testID == 17) {
+    testWidgets(
+        '[LANDING_PAGE]: Should save new project using pre-filled project1',
+        (WidgetTester tester) async {
+      final testSut = ProviderScope(
+        overrides: [
+          ProjectDatabase.provider
+              .overrideWith((ref) => Future.value(mockDatabase)),
+          IImageService.provider.overrideWith((ref) => mockImageService),
+          IFileService.provider.overrideWith((ref) => mockFileService),
+          IDeviceService.provider.overrideWith((ref) => mockDeviceService),
+          IPermissionService.provider
+              .overrideWith((ref) => _FakeGrantedPermissionService()),
+        ],
+        child: App(showOnboardingPage: false),
+      );
+
+      final fileServiceMock = mockFileService as MockIFileService;
+      final imageServiceMock = mockImageService as MockIImageService;
+      final daoMock = mockDao as MockProjectDAO;
+
+      when(mockDao.getProjects()).thenAnswer((_) => Future.value([]));
+      when(mockFileService.checkIfFileExistsInApplicationDirectory(
+              'project1.catrobat-image'))
+          .thenAnswer((_) => Future.value(false));
+      when(fileServiceMock.saveToApplicationDirectory(
+              'project1.catrobat-image', any))
+          .thenAnswer((_) => Future.value(Result.ok(testFile)));
+      when(imageServiceMock.exportAsPng(any))
+          .thenAnswer((_) async => Result.ok(testFile.readAsBytesSync()));
+      when(fileServiceMock.saveToApplicationDirectory('project1', any))
+          .thenAnswer((_) => Future.value(Result.ok(testFile)));
+      when(daoMock.insertProject(any)).thenAnswer((_) async => 1);
+
+      await tester.pumpWidget(testSut);
+      await initializeAppAndLocalizations(tester);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.widgetWithIcon(FloatingActionButton, Icons.add));
+      await tester.pumpAndSettle();
+
+      await tester.tap(
+        find.widgetWithIcon(
+          PopupMenuButton<OverflowMenuOption>,
+          Icons.more_vert,
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(localizations.menuSaveProject));
+      await tester.pumpAndSettle();
+
+      final field = tester.widget<TextFormField>(
+        find.descendant(
+          of: find.byType(SaveImageDialog),
+          matching: find.byType(TextFormField),
+        ),
+      );
+      expect(field.controller?.text, 'project1');
+
+      await tester.tap(
+        find.widgetWithText(
+          TextButton,
+          localizations.saveButtonText.toUpperCase(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      verify(mockFileService.checkIfFileExistsInApplicationDirectory(
+              'project1.catrobat-image'))
+          .called(1);
+      verify(fileServiceMock.saveToApplicationDirectory(
+              'project1.catrobat-image', any))
+          .called(1);
+      final captured = verify(daoMock.insertProject(captureAny)).captured;
+      expect(captured, hasLength(1));
+      final insertedProject = captured.single as Project;
+      expect(insertedProject.name, 'project1');
+      expect(insertedProject.path, testFilePath);
+      expect(insertedProject.imagePreviewPath, testFilePath);
+      expect(insertedProject.format, ImageFormat.catrobatImage.name);
+    });
+  }
+
+  if (testID == -1 || testID == 18) {
+    testWidgets(
+        '[LANDING_PAGE]: Should pre-fill project2 when project1 exists',
+        (WidgetTester tester) async {
+      when(mockDao.getProjects())
+          .thenAnswer((_) => Future.value([createTestProject('project1')]));
+
+      await tester.pumpWidget(sut);
+      await initializeAppAndLocalizations(tester);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.widgetWithIcon(FloatingActionButton, Icons.add));
+      await tester.pumpAndSettle();
+
+      await tester.tap(
+        find.widgetWithIcon(
+          PopupMenuButton<OverflowMenuOption>,
+          Icons.more_vert,
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(localizations.menuSaveProject));
+      await tester.pumpAndSettle();
+
+      final field = tester.widget<TextFormField>(
+        find.descendant(
+          of: find.byType(SaveImageDialog),
+          matching: find.byType(TextFormField),
+        ),
+      );
+      expect(field.controller?.text, 'project2');
     });
   }
 }
