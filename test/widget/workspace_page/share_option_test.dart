@@ -1,16 +1,26 @@
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
+import 'dart:ui' show Image;
+
+import 'package:flutter/material.dart' hide Image;
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:oxidized/oxidized.dart';
 import 'package:paintroid/core/localization/app_localizations.dart';
+import 'package:paintroid/core/providers/object/render_image_for_export.dart';
 import 'package:paintroid/core/providers/object/share_service.dart';
 import 'package:paintroid/core/providers/state/workspace_state_notifier.dart';
 import 'package:paintroid/core/utils/failure.dart';
 import 'package:paintroid/ui/pages/workspace_page/workspace_page.dart';
 import 'package:paintroid/ui/theme/theme.dart';
+
+class ThrowingRenderImageForExport extends Fake
+    implements RenderImageForExport {
+  @override
+  Future<Image> call({bool keepTransparency = true}) =>
+      Future.error(Exception('canvas has no size yet'));
+}
 
 class FakeShareService implements IShareService {
   final sharedFileNames = <String>[];
@@ -122,5 +132,34 @@ void main() {
 
     expect(loadingStates, [true, false]);
     expect(fakeShareService.loadingWhenShared, [false]);
+  });
+
+  testWidgets('Should stop loading and not share when rendering fails', (
+    tester,
+  ) async {
+    final throwingSut = ProviderScope(
+      overrides: [
+        IShareService.provider.overrideWithValue(fakeShareService),
+        RenderImageForExport.provider.overrideWithValue(
+          ThrowingRenderImageForExport(),
+        ),
+      ],
+      child: (sut as ProviderScope).child,
+    );
+    await tester.pumpWidget(throwingSut);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(WorkspacePage)),
+    );
+
+    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Share'));
+    await tester.pumpAndSettle();
+    // Let the error toast finish.
+    await tester.pump(const Duration(seconds: 5));
+
+    expect(tester.takeException(), isNull);
+    expect(fakeShareService.sharedData, isEmpty);
+    expect(container.read(workspaceStateProvider).isPerformingIOTask, isFalse);
   });
 }

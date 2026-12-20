@@ -23,6 +23,7 @@ import 'package:paintroid/core/providers/state/canvas_state_provider.dart';
 import 'package:paintroid/core/providers/state/workspace_state_notifier.dart';
 import 'package:paintroid/core/utils/failure.dart';
 import 'package:paintroid/core/utils/load_image_failure.dart';
+import 'package:paintroid/core/utils/share_image_failure.dart';
 import 'package:paintroid/ui/shared/dialogs/discard_changes_dialog.dart';
 import 'package:paintroid/ui/shared/dialogs/load_image_dialog.dart';
 import 'package:paintroid/ui/shared/dialogs/save_image_dialog.dart';
@@ -124,8 +125,14 @@ class IOHandler {
     final png = await ref
         .read(workspaceStateProvider.notifier)
         .performIOTask(() async {
-      final image = await ref.read(RenderImageForExport.provider).call();
-      return ref.read(IImageService.provider).exportAsPng(image);
+      try {
+        final image = await ref.read(RenderImageForExport.provider).call();
+        return ref.read(IImageService.provider).exportAsPng(image);
+      } catch (_) {
+        return const Result<Uint8List, Failure>.err(
+          ShareImageFailure.unidentified,
+        );
+      }
     });
     final result = await png.andThenAsync(
       (bytes) => ref

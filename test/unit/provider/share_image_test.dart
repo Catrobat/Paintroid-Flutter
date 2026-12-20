@@ -85,4 +85,21 @@ void main() {
 
     expect(result.unwrapErr(), failure);
   });
+
+  test('Should replace path characters in the project name', () async {
+    await sut.call('my/dra:wing', fakeBytes);
+
+    verify(mockShareService.shareFile('my_dra_wing.png', fakeBytes));
+  });
+
+  test(
+    'Should use a timestamped name when project name is only dots',
+    () async {
+      await sut.call('..', fakeBytes);
+
+      verify(
+        mockShareService.shareFile('image_20260307_090504.png', fakeBytes),
+      );
+    },
+  );
 }

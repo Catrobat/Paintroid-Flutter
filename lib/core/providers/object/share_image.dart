@@ -21,7 +21,8 @@ class ShareImage {
 
   /// Opens the share sheet with [pngBytes].
   ///
-  /// The file is named after [projectName], or gets a timestamped name
+  /// The file is named after [projectName] (with characters that are not
+  /// allowed in file names replaced by `_`), or gets a timestamped name
   /// like `image_20260307_090504.png` when there is no project name.
   Future<Result<Unit, Failure>> call(
     String? projectName,
@@ -36,7 +37,11 @@ class ShareImage {
   }
 
   String _fileNameFor(String? projectName) {
-    if (projectName != null && projectName.isNotEmpty) return projectName;
+    final safeName = (projectName ?? '')
+        .replaceAll(RegExp(r'[/\\:*?"<>|]'), '_')
+        .replaceFirst(RegExp(r'^[.\s]+'), '')
+        .trim();
+    if (safeName.isNotEmpty) return safeName;
     final now = _clock();
     String two(int value) => value.toString().padLeft(2, '0');
     final date = '${now.year}${two(now.month)}${two(now.day)}';

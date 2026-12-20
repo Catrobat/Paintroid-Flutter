@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:paintroid/core/localization/app_localizations.dart';
-import 'package:paintroid/core/providers/state/workspace_state_notifier.dart';
 import 'package:paintroid/ui/pages/landing_page/landing_page.dart';
 import 'package:paintroid/ui/pages/onboarding_page/onboarding_page.dart';
 import 'package:paintroid/ui/pages/workspace_page/workspace_page.dart';
@@ -49,7 +47,8 @@ class App extends StatelessWidget {
               );
             case '/PocketPaint':
               return MaterialPageRoute(
-                builder: (context) => const WorkspacePage(),
+                builder: (context) =>
+                    const IOTaskLoadingOverlay(child: WorkspacePage()),
               );
             case '/OnboardingPage':
               return MaterialPageRoute(
@@ -58,17 +57,7 @@ class App extends StatelessWidget {
           }
           return null;
         },
-        home: Consumer(
-          builder: (BuildContext context, WidgetRef ref, Widget? child) {
-            return LoadingOverlay(
-              isLoading: ref.watch(
-                workspaceStateProvider.select(
-                  (state) => state.isPerformingIOTask,
-                ),
-              ),
-              child: child,
-            );
-          },
+        home: IOTaskLoadingOverlay(
           child:  LandingPage(title: 'Pocket Paint',initialFileUri:initialFileUri),          
         ),
       ),
