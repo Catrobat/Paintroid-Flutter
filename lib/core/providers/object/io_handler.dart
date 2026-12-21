@@ -199,6 +199,16 @@ class IOHandler {
     final result = await loadImage(file);
     return result.when(
       ok: (imageFromFile) async {
+        if (imageFromFile.catrobatImage != null) {
+          final catrobatImage = imageFromFile.catrobatImage!;
+          if (catrobatImage.width <= 0 || catrobatImage.height <= 0) {
+            ToastUtils.showShortToast(
+              message: LoadImageFailure.unidentified.message,
+            );
+            return false;
+          }
+        }
+
         final canvasStateNotifier = ref.read(canvasStateProvider.notifier);
         imageFromFile.rasterImage == null
             ? canvasStateNotifier.clearBackgroundImageAndResetDimensions()
@@ -210,9 +220,9 @@ class IOHandler {
             Size(catrobatImage.width.toDouble(), catrobatImage.height.toDouble()),
           );
           final commands = catrobatImage.commands;
-          canvasStateNotifier.resetCanvasWithNewCommands(commands);
+          await canvasStateNotifier.resetCanvasWithNewCommands(commands);
         } else {
-          canvasStateNotifier.resetCanvasWithNewCommands([]);
+          await canvasStateNotifier.resetCanvasWithNewCommands([]);
           ref.read(workspaceStateProvider.notifier).updateProject();
           ref.read(workspaceStateProvider.notifier).markUnsavedChanges();
         }

@@ -9,25 +9,30 @@ import 'package:paintroid/core/backward_compatibility/models/models.dart';
 class LegacyCommandManagerModel {
   final dynamic initialCommand;
   final List<dynamic> commands;
+  final bool hasUnsupportedCommands;
 
   LegacyCommandManagerModel({
     required this.initialCommand,
     required this.commands,
+    this.hasUnsupportedCommands = false,
   });
 
   factory LegacyCommandManagerModel.deserialize(KryoReader reader) {
     developer.log('LEGACY_MODEL_PARSER: Starting deserialization at position ${reader.position}', name: 'Paintroid.Legacy');
     
     final String? initClassName = KryoClassRegistry.readClassName(reader);
-    if (initClassName == null) {
-      developer.log('LEGACY_MODEL_PARSER: initialCommand className was null!', name: 'Paintroid.Legacy', level: 1000);
+    if (initClassName == null || initClassName.startsWith('UnknownCommand_')) {
+      developer.log('LEGACY_MODEL_PARSER: Invalid initialCommand className: $initClassName', name: 'Paintroid.Legacy', level: 1000);
       throw FormatException(
-        'Legacy CommandManagerModel initialCommand cannot be null.',
+        'Legacy CommandManagerModel initialCommand is invalid: $initClassName.',
       );
     }
     
     developer.log('LEGACY_MODEL_PARSER: initialCommand class: $initClassName', name: 'Paintroid.Legacy');
-    final dynamic initialCommand = _deserializeCommand(initClassName, reader);
+    bool truncated = false;
+    final dynamic initialCommand = _deserializeCommand(initClassName, reader, (isTruncated) {
+      truncated = isTruncated;
+    });
 
     final List<dynamic> commands = [];
     int size = 0;
@@ -36,24 +41,29 @@ class LegacyCommandManagerModel {
       developer.log('LEGACY_MODEL_PARSER: Command list size: $size', name: 'Paintroid.Legacy');
     } catch (e) {
       developer.log('LEGACY_MODEL_PARSER: Error reading command list size: $e', name: 'Paintroid.Legacy', level: 900);
+      truncated = true;
     }
 
     for (int i = 0; i < size; i++) {
-      if (!reader.hasRemaining) {
-        developer.log('LEGACY_MODEL_PARSER: Premature end of stream at command $i of $size', name: 'Paintroid.Legacy', level: 900);
+      if (!reader.hasRemaining || truncated) {
+        developer.log('LEGACY_MODEL_PARSER: Premature end of stream or truncation at command $i of $size', name: 'Paintroid.Legacy', level: 900);
+        truncated = true;
         break;
       }
       try {
         final String? className = KryoClassRegistry.readClassName(reader);
-        if (className != null) {
-          commands.add(_deserializeCommand(className, reader));
+        if (className != null && !className.startsWith('UnknownCommand_')) {
+          commands.add(_deserializeCommand(className, reader, (isTruncated) {
+            truncated = isTruncated;
+          }));
         } else {
-          developer.log('LEGACY_MODEL_PARSER: Command $i class name was null', name: 'Paintroid.Legacy');
+          developer.log('LEGACY_MODEL_PARSER: Command $i class name was null or unknown', name: 'Paintroid.Legacy');
+          truncated = true;
+          break;
         }
       } catch (e) {
         developer.log('LEGACY_MODEL_PARSER: Error deserializing command $i: $e', name: 'Paintroid.Legacy', level: 900);
-        // Attempt to continue or skip if possible? Hard in binary without knowing object size.
-        // For now, let's stop to avoid total corruption.
+        truncated = true;
         break;
       }
     }
@@ -70,10 +80,15 @@ class LegacyCommandManagerModel {
     return LegacyCommandManagerModel(
       initialCommand: initialCommand,
       commands: commands,
+      hasUnsupportedCommands: truncated,
     );
   }
 
-  static dynamic _deserializeCommand(String className, KryoReader reader) {
+  static dynamic _deserializeCommand(
+    String className,
+    KryoReader reader, [
+    void Function(bool)? onTruncated,
+  ]) {
     switch (className) {
       case 'SetDimensionCommand':
         final int width = reader.readInt32();
@@ -268,12 +283,41 @@ class LegacyCommandManagerModel {
           'paint': paint,
         };
       case 'CompositeCommand':
-        final int size = reader.readInt32();
+        int size = 0;
+        try {
+          size = reader.readInt32();
+        } catch (_) {
+          if (onTruncated != null) onTruncated(true);
+          return {
+            'type': 'CompositeCommand',
+            'commands': <dynamic>[],
+          };
+        }
         final List<dynamic> commands = [];
+        bool childTruncated = false;
         for (int i = 0; i < size; i++) {
-          final String? cmdClassName = KryoClassRegistry.readClassName(reader);
-          if (cmdClassName != null) {
-            commands.add(_deserializeCommand(cmdClassName, reader));
+          if (!reader.hasRemaining || childTruncated) {
+            childTruncated = true;
+            if (onTruncated != null) onTruncated(true);
+            break;
+          }
+          try {
+            final String? cmdClassName = KryoClassRegistry.readClassName(reader);
+            if (cmdClassName != null && !cmdClassName.startsWith('UnknownCommand_')) {
+              commands.add(_deserializeCommand(cmdClassName, reader, (isTr) {
+                childTruncated = isTr;
+                if (onTruncated != null) onTruncated(true);
+              }));
+            } else {
+              childTruncated = true;
+              if (onTruncated != null) onTruncated(true);
+              break;
+            }
+          } catch (e) {
+            developer.log('LEGACY_MODEL_PARSER: Composite child $i failed: $e', name: 'Paintroid.Legacy');
+            childTruncated = true;
+            if (onTruncated != null) onTruncated(true);
+            break;
           }
         }
         return {
@@ -281,7 +325,8 @@ class LegacyCommandManagerModel {
           'commands': commands,
         };
       default:
-        return {'type': className};
+        if (onTruncated != null) onTruncated(true);
+        throw FormatException('Unrecognized command: $className');
     }
   }
 

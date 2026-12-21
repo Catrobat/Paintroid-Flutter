@@ -42,14 +42,19 @@ class CatrobatImage {
   }
 
   static CatrobatImage fromBytes(Uint8List bytes) {
+    String? decodedString;
     try {
-      String jsonString = utf8.decode(bytes, allowMalformed: true);
-      if (jsonString.startsWith('{') && jsonString.contains('"magicValue"')) {
-        Map<String, dynamic> jsonMap = json.decode(jsonString);
+      decodedString = utf8.decode(bytes); // Strict UTF-8 decoding
+    } catch (_) {}
+
+    if (decodedString != null) {
+      final trimmedJson = decodedString.trimLeft();
+      if (trimmedJson.startsWith('{')) {
         developer.log('CATROBAT_IMAGE: Parsing as JSON format.', name: 'Paintroid.Load');
+        Map<String, dynamic> jsonMap = json.decode(decodedString);
         return CatrobatImage.fromJson(jsonMap);
       }
-    } catch (_) {}
+    }
 
     try {
       developer.log('CATROBAT_IMAGE: Attempting fallback binary parsing. Bytes: ${bytes.length}', name: 'Paintroid.Load');
@@ -73,6 +78,7 @@ class CatrobatImage {
         developer.log('CATROBAT_IMAGE: Header matched! Magic: ${String.fromCharCodes(magic)}, Version: $version', name: 'Paintroid.Load');
       } else {
         developer.log('CATROBAT_IMAGE: Binary header did NOT match! Trying raw stream.', name: 'Paintroid.Load', level: 900);
+        reader.position = 0;
       }
 
       final legacyModel = LegacyCommandManagerModel.deserialize(reader);

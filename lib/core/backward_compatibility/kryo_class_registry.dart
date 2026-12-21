@@ -60,17 +60,20 @@ class KryoClassRegistry {
       return null;
     }
     if (encodedId == 1) {
+      final int nameId = reader.readVarInt(true);
+      if (reader.dynamicClassMap.containsKey(nameId)) {
+        return reader.dynamicClassMap[nameId];
+      }
       String? dynamicClassName = reader.readString();
       if (dynamicClassName != null) {
         final className = dynamicClassName.split('.').last;
-        final assignedId = reader.nextDynamicClassId++;
-        reader.dynamicClassMap[assignedId] = className;
+        reader.dynamicClassMap[nameId] = className;
         return className;
       }
       return null;
     }
     final int classId = encodedId - 2;
-    final className = classMap[classId] ?? reader.dynamicClassMap[classId];
+    final className = classMap[classId];
     if (className == null) {
       return 'UnknownCommand_$classId';
     }

@@ -110,6 +110,22 @@ void main() {
         expect(reader.readString(), equals('Dart'));
       },
     );
+
+    test('readString should throw RangeError on EOF', () {
+      final bytes = Uint8List.fromList([]);
+      final reader = KryoReader(bytes);
+
+      expect(() => reader.readString(), throwsRangeError);
+    });
+
+    test('readString should decode multi-byte UTF-8 characters correctly', () {
+      // 0x82 -> charCount = 2 (1 UTF-16 char), 0xC3 0xA9 -> 'é', 0x80 -> null string
+      final bytes = Uint8List.fromList([0x82, 0xC3, 0xA9, 0x80]);
+      final reader = KryoReader(bytes);
+
+      expect(reader.readString(), equals('é'));
+      expect(reader.readString(), isNull);
+    });
   });
 }
 

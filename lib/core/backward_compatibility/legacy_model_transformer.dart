@@ -33,22 +33,26 @@ class LegacyModelTransformer {
     int height = 600;
     bool hasUnsupportedCommands = false;
 
-    final initial = model.initialCommand;
-    Map? dimensionCmd;
-    if (initial is Map) {
-      if (initial['type'] == 'SetDimensionCommand') {
-        dimensionCmd = initial;
-      } else if (initial['type'] == 'CompositeCommand') {
-        final List<dynamic> subCommands = initial['commands'] as List<dynamic>;
-        for (final cmd in subCommands) {
-          if (cmd is Map && cmd['type'] == 'SetDimensionCommand') {
-            dimensionCmd = cmd;
-            break;
+    Map? findDimensionCommand(dynamic cmd) {
+      if (cmd is Map) {
+        if (cmd['type'] == 'SetDimensionCommand') {
+          return cmd;
+        }
+        if (cmd['type'] == 'CompositeCommand') {
+          final subCommands = cmd['commands'] as List<dynamic>?;
+          if (subCommands != null) {
+            for (final sub in subCommands) {
+              final found = findDimensionCommand(sub);
+              if (found != null) return found;
+            }
           }
         }
       }
+      return null;
     }
 
+    final initial = model.initialCommand;
+    final dimensionCmd = findDimensionCommand(initial);
     if (dimensionCmd != null) {
       width = dimensionCmd['width'] as int;
       height = dimensionCmd['height'] as int;
@@ -82,10 +86,19 @@ class LegacyModelTransformer {
 
         case 'PointCommand':
           final legacyPaint = legacyCmd['paint'] as LegacyPaint;
-          final legacyPoint = legacyCmd['point'] as LegacyPointF;
+          final legacyPoint = legacyCmd['point'];
+          double x = 0.0;
+          double y = 0.0;
+          if (legacyPoint is LegacyPoint) {
+            x = legacyPoint.x.toDouble();
+            y = legacyPoint.y.toDouble();
+          } else if (legacyPoint is LegacyPointF) {
+            x = legacyPoint.x;
+            y = legacyPoint.y;
+          }
           final path = PathWithActionHistory();
-          path.moveTo(legacyPoint.x, legacyPoint.y);
-          path.lineTo(legacyPoint.x, legacyPoint.y);
+          path.moveTo(x, y);
+          path.lineTo(x, y);
           commands.add(PathCommand(path, _transformPaint(legacyPaint)));
           break;
 
@@ -137,7 +150,7 @@ class LegacyModelTransformer {
           final boxWidth = legacyCmd['width'] as double;
           final rotation = legacyCmd['rotation'] as double;
 
-          final imageWidth = _getPngWidth(bitmapBytes);
+          final imageWidth = _getPngWidth(bitmapBytes).toDouble();
           final scale = imageWidth > 0 ? boxWidth / imageWidth : 1.0;
           final offset = Offset(
             coordinates.x.toDouble(),
@@ -249,6 +262,8 @@ class LegacyModelTransformer {
                 boxHeight,
               ),
             );
+          } else {
+            hasUnsupportedCommands = true;
           }
           break;
 
@@ -272,42 +287,25 @@ class LegacyModelTransformer {
         case 'LoadCommand':
           final bitmapBytes = legacyCmd['bitmap'] as Uint8List;
           final paint = Paint()..color = Colors.black;
+          final imgW = _getPngWidth(bitmapBytes).toDouble();
+          final imgH = _getPngHeight(bitmapBytes).toDouble();
+          final halfW = imgW > 0 ? imgW / 2.0 : width / 2.0;
+          final halfH = imgH > 0 ? imgH / 2.0 : height / 2.0;
           commands.add(
-            ClipboardCommand(paint, bitmapBytes, Offset.zero, 1.0, 0.0),
+            ClipboardCommand(paint, bitmapBytes, Offset(halfW, halfH), 1.0, 0.0),
           );
           break;
 
         case 'SmudgePathCommand':
-          final pointPath = legacyCmd['pointPath'] as List<dynamic>;
-          final path = PathWithActionHistory();
-          bool first = true;
-          for (final pt in pointPath) {
-            if (pt is LegacyPointF) {
-              if (first) {
-                path.moveTo(pt.x, pt.y);
-                first = false;
-              } else {
-                path.lineTo(pt.x, pt.y);
-              }
-            }
-          }
-          final smudgePaint = Paint()
-            ..color = Colors.black
-            ..strokeWidth = 10.0
-            ..style = PaintingStyle.stroke;
-          commands.add(PathCommand(path, smudgePaint));
-          break;
-
         case 'FillCommand':
         case 'ClippingCommand':
-          break;
-
         case 'AddEmptyLayerCommand':
         case 'SelectLayerCommand':
         case 'RemoveLayerCommand':
         case 'MergeLayersCommand':
         case 'ReorderLayersCommand':
         case 'LayerOpacityCommand':
+          hasUnsupportedCommands = true;
           break;
 
         case 'RotateCommand':
@@ -396,6 +394,9 @@ class LegacyModelTransformer {
           commands.clear();
           break;
 
+        case 'SetDimensionCommand':
+          break;
+
 
 
         default:
@@ -405,6 +406,9 @@ class LegacyModelTransformer {
     }
 
     // 2. Map all native commands
+    if (initial != null) {
+      processCommand(initial);
+    }
     for (final legacyCmd in model.commands) {
       processCommand(legacyCmd);
     }
@@ -416,21 +420,43 @@ class LegacyModelTransformer {
       '',
     );
 
-    return LegacyTransformResult(image, hasUnsupportedCommands);
+    return LegacyTransformResult(
+      image,
+      model.hasUnsupportedCommands || hasUnsupportedCommands,
+    );
   }
 
   static CatrobatImage transform(LegacyCommandManagerModel model) {
     return transformWithFallback(model).image;
   }
 
+  static T _safeEnum<T>(int index, List<T> values, T defaultValue) {
+    if (index >= 0 && index < values.length) {
+      return values[index];
+    }
+    return defaultValue;
+  }
+
   static Paint _transformPaint(LegacyPaint legacy) {
     final paint = Paint()
       ..color = Color(legacy.color).withAlpha(legacy.alpha)
       ..strokeWidth = legacy.strokeWidth
-      ..strokeCap = StrokeCap.values[legacy.strokeCap]
+      ..strokeCap = _safeEnum(
+        legacy.strokeCap,
+        StrokeCap.values,
+        StrokeCap.round,
+      )
       ..isAntiAlias = legacy.isAntiAlias
-      ..style = PaintingStyle.values[legacy.style]
-      ..strokeJoin = StrokeJoin.values[legacy.strokeJoin];
+      ..style = _safeEnum(
+        legacy.style,
+        PaintingStyle.values,
+        PaintingStyle.stroke,
+      )
+      ..strokeJoin = _safeEnum(
+        legacy.strokeJoin,
+        StrokeJoin.values,
+        StrokeJoin.round,
+      );
 
     if (legacy.alpha == 0) {
       paint.blendMode = BlendMode.clear;
@@ -501,6 +527,18 @@ class LegacyModelTransformer {
       return 0;
     }
     final byteData = ByteData.sublistView(pngBytes, 16, 20);
+    return byteData.getUint32(0, Endian.big);
+  }
+
+  static int _getPngHeight(Uint8List pngBytes) {
+    if (pngBytes.length < 24) return 0;
+    if (pngBytes[0] != 0x89 ||
+        pngBytes[1] != 0x50 ||
+        pngBytes[2] != 0x4E ||
+        pngBytes[3] != 0x47) {
+      return 0;
+    }
+    final byteData = ByteData.sublistView(pngBytes, 20, 24);
     return byteData.getUint32(0, Endian.big);
   }
 
