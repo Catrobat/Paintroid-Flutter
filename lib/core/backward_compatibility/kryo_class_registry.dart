@@ -59,6 +59,19 @@ class KryoClassRegistry {
     if (encodedId == 0) {
       return null;
     }
+    if (encodedId == 1) {
+      final int nameId = reader.readVarInt(true);
+      if (reader.dynamicClassMap.containsKey(nameId)) {
+        return reader.dynamicClassMap[nameId];
+      }
+      String? dynamicClassName = reader.readString();
+      if (dynamicClassName != null) {
+        final className = dynamicClassName.split('.').last;
+        reader.dynamicClassMap[nameId] = className;
+        return className;
+      }
+      return null;
+    }
     final int classId = encodedId - 2;
     final className = classMap[classId];
     if (className == null) {
