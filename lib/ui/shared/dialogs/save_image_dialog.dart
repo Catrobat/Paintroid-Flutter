@@ -7,25 +7,33 @@ import 'package:paintroid/ui/theme/theme.dart';
 import 'package:paintroid/core/localization/app_localizations.dart';
 
 Future<ImageMetaData?> showSaveImageDialog(
-        BuildContext context, bool savingProject) =>
+        BuildContext context, bool savingProject,
+        {String initialName = ''}) =>
     showGeneralDialog<ImageMetaData?>(
         context: context,
-        pageBuilder: (_, __, ___) =>
-            SaveImageDialog(savingProject: savingProject),
+        pageBuilder: (_, __, ___) => SaveImageDialog(
+              savingProject: savingProject,
+              initialName: initialName,
+            ),
         barrierDismissible: true,
         barrierLabel: 'Dismiss save image dialog box');
 
 class SaveImageDialog extends StatefulWidget {
   final bool savingProject;
+  final String initialName;
 
-  const SaveImageDialog({super.key, required this.savingProject});
+  const SaveImageDialog({
+    super.key,
+    required this.savingProject,
+    this.initialName = '',
+  });
 
   @override
   State<SaveImageDialog> createState() => _SaveImageDialogState();
 }
 
 class _SaveImageDialogState extends State<SaveImageDialog> {
-  final TextEditingController nameFieldController = TextEditingController();
+  late final TextEditingController nameFieldController;
   final formKey = GlobalKey<FormState>(debugLabel: 'SaveImageDialog Form');
   var selectedFormat = ImageFormat.jpg;
   var imageQualityValue = 100;
@@ -34,9 +42,17 @@ class _SaveImageDialogState extends State<SaveImageDialog> {
   void initState() {
     super.initState();
 
+    nameFieldController = TextEditingController(text: widget.initialName);
+
     if (widget.savingProject) {
       selectedFormat = ImageFormat.catrobatImage;
     }
+  }
+
+  @override
+  void dispose() {
+    nameFieldController.dispose();
+    super.dispose();
   }
 
   void _dismissDialogWithData() {

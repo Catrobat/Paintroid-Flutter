@@ -28,6 +28,7 @@ import 'package:paintroid/ui/pages/workspace_page/components/top_bar/top_app_bar
 import 'package:paintroid/ui/shared/dialogs/about_dialog.dart';
 import 'package:paintroid/ui/shared/dialogs/generic_dialog.dart';
 import 'package:paintroid/ui/shared/dialogs/project_details_dialog.dart';
+import 'package:paintroid/ui/shared/dialogs/save_image_dialog.dart';
 import 'landing_page_test.mocks.dart';
 import 'package:paintroid/core/localization/app_localizations.dart';
 
@@ -292,7 +293,10 @@ void main() {
       await tester.tap(saveProjectButton);
       await tester.pumpAndSettle();
 
-      final textFormField = find.widgetWithText(TextFormField, localizations.dialogSaveProjectName);
+      final textFormField = find.descendant(
+        of: find.byType(SaveImageDialog),
+        matching: find.byType(TextFormField),
+      );
       expect(textFormField, findsOneWidget);
 
       await tester.enterText(textFormField, 'project');
@@ -665,7 +669,10 @@ void main() {
       await tester.tap(saveProjectButton);
       await tester.pumpAndSettle();
 
-      final textFormField = find.widgetWithText(TextFormField, localizations.dialogSaveProjectName);
+      final textFormField = find.descendant(
+        of: find.byType(SaveImageDialog),
+        matching: find.byType(TextFormField),
+      );
       expect(textFormField, findsOneWidget);
 
       await tester.enterText(textFormField, 'project');
@@ -736,6 +743,67 @@ void main() {
       await tester.pump();
 
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    },
+  );
+
+  Future<String?> openSaveProjectAndReadField(
+    WidgetTester tester,
+    List<Project> existingProjects,
+  ) async {
+    when(database.projectDAO).thenReturn(dao);
+    when(dao.getProjects()).thenAnswer((_) async => existingProjects);
+    when(imageService.getProjectPreview(filePath))
+        .thenReturn(Result.ok(testFile.readAsBytesSync()));
+
+    await tester.pumpWidget(sut);
+    await initializeAppAndLocalizations(tester);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.widgetWithIcon(FloatingActionButton, Icons.add));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.widgetWithIcon(PopupMenuButton<OverflowMenuOption>, Icons.more_vert),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(localizations.menuSaveProject));
+    await tester.pumpAndSettle();
+
+    final field = tester.widget<TextFormField>(
+      find.descendant(
+        of: find.byType(SaveImageDialog),
+        matching: find.byType(TextFormField),
+      ),
+    );
+    return field.controller?.text;
+  }
+
+  testWidgets(
+    'Should pre-fill project1 when saving project with empty database',
+    (tester) async {
+      expect(await openSaveProjectAndReadField(tester, const []), 'project1');
+    },
+  );
+
+  testWidgets(
+    'Should pre-fill project2 when project1 already exists',
+    (tester) async {
+      expect(
+        await openSaveProjectAndReadField(tester, [createProject('project1')]),
+        'project2',
+      );
+    },
+  );
+
+  testWidgets(
+    'Should pre-fill project2 when project1 and project3 exist',
+    (tester) async {
+      expect(
+        await openSaveProjectAndReadField(
+          tester,
+          [createProject('project1'), createProject('project3')],
+        ),
+        'project2',
+      );
     },
   );
 }
