@@ -675,4 +675,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get no => 'NO';
+
+  @override
+  String get searchProjects => 'Search projects...';
+
+  @override
+  String get noProjectsFound => 'No projects found';
+
+  @override
+  String get retry => 'Retry';
 }
