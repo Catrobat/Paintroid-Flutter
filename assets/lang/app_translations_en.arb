@@ -209,5 +209,6 @@
   "yes": "YES",
   "no": "NO",
   "searchProjects": "Search projects...",
-  "noProjectsFound": "No projects found"
+  "noProjectsFound": "No projects found",
+  "retry": "Retry"
 }

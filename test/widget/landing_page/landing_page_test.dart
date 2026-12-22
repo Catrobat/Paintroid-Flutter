@@ -885,4 +885,33 @@ void main() {
       expect(find.byType(ProjectListTile), findsNWidgets(4));
     },
   );
+
+  testWidgets(
+    'Should show retry button when loading projects fails and reload on tap',
+    (tester) async {
+      var shouldFail = true;
+      when(database.projectDAO).thenReturn(dao);
+      when(dao.getProjects()).thenAnswer((_) async {
+        if (shouldFail) {
+          throw Exception('Database error');
+        }
+        return projects;
+      });
+      when(imageService.getProjectPreview(filePath))
+          .thenReturn(Result.ok(testFile.readAsBytesSync()));
+
+      await tester.pumpWidget(sut);
+      await initializeAppAndLocalizations(tester);
+      await tester.pumpAndSettle();
+
+      expect(find.byIcon(Icons.refresh), findsOneWidget);
+
+      shouldFail = false;
+      await tester.tap(find.byIcon(Icons.refresh));
+      await tester.pumpAndSettle();
+
+      expect(find.byIcon(Icons.refresh), findsNothing);
+      expect(find.byType(ProjectListTile), findsNWidgets(4));
+    },
+  );
 }

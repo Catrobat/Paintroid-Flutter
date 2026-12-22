@@ -204,5 +204,6 @@
   "dialogScaleMessage": "Das Bild ist zu groß zum Laden. Klicke auf OK, um das Bild automatisch zu verkleinern.",
   "zoomWindowDescription": "Zeigt einen vergrößerten Bereich der Zeichenfläche an.",
   "searchProjects": "Projekte suchen...",
-  "noProjectsFound": "Keine Projekte gefunden"
+  "noProjectsFound": "Keine Projekte gefunden",
+  "retry": "Erneut versuchen"
 }

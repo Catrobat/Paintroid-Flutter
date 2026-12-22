@@ -5,7 +5,7 @@ import 'package:paintroid/core/models/database/project.dart';
 import 'package:paintroid/core/providers/object/image_service.dart';
 import 'package:paintroid/ui/utils/toast_utils.dart';
 
-class ImagePreview extends StatelessWidget {
+class ImagePreview extends StatefulWidget {
   final Project? project;
   final double? width;
   final Color color;
@@ -19,36 +19,60 @@ class ImagePreview extends StatelessWidget {
     required this.imageService,
   });
 
+  @override
+  State<ImagePreview> createState() => _ImagePreviewState();
+}
+
+class _ImagePreviewState extends State<ImagePreview> {
+  Uint8List? _cachedPreview;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadPreview();
+  }
+
+  @override
+  void didUpdateWidget(covariant ImagePreview oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.project?.imagePreviewPath != widget.project?.imagePreviewPath ||
+        oldWidget.imageService != widget.imageService) {
+      _loadPreview();
+    }
+  }
+
+  void _loadPreview() {
+    final path = widget.project?.imagePreviewPath;
+    if (widget.project == null) {
+      _cachedPreview = null;
+      return;
+    }
+    _cachedPreview = widget.imageService.getProjectPreview(path).when(
+          ok: (preview) => preview,
+          err: (failure) {
+            ToastUtils.showShortToast(message: failure.message);
+            return null;
+          },
+        );
+  }
+
   ImageProvider _getProjectPreviewImageProvider(Uint8List img) =>
       Image.memory(img, fit: BoxFit.cover).image;
 
-  Uint8List? _getProjectPreview(String? path) =>
-      imageService.getProjectPreview(path).when(
-            ok: (preview) => preview,
-            err: (failure) {
-              ToastUtils.showShortToast(message: failure.message);
-              return null;
-            },
-          );
-
   @override
   Widget build(BuildContext context) {
-    Uint8List? img;
-    if (project != null) {
-      img = _getProjectPreview(project!.imagePreviewPath);
-    }
-    var imgPreview = BoxDecoration(color: color);
-    if (img != null) {
+    var imgPreview = BoxDecoration(color: widget.color);
+    if (_cachedPreview != null) {
       imgPreview = BoxDecoration(
-        color: color,
+        color: widget.color,
         image: DecorationImage(
-          image: _getProjectPreviewImageProvider(img),
+          image: _getProjectPreviewImageProvider(_cachedPreview!),
         ),
       );
     }
-    if (width != null) {
+    if (widget.width != null) {
       return Container(
-        width: width!,
+        width: widget.width!,
         decoration: imgPreview,
       );
     } else {

@@ -196,10 +196,12 @@ class _LandingPageState extends ConsumerState<LandingPage> {
   ) {
     if (_isSearching) {
       final onPrimaryColor = PaintroidTheme.of(context).onPrimaryColor;
+      final materialLocalizations = MaterialLocalizations.of(context);
       return AppBar(
         leading: IconButton(
           key: const ValueKey(WidgetIdentifier.searchCloseButton),
           icon: const Icon(Icons.arrow_back),
+          tooltip: materialLocalizations.backButtonTooltip,
           onPressed: _stopSearch,
         ),
         title: TextField(
@@ -222,6 +224,7 @@ class _LandingPageState extends ConsumerState<LandingPage> {
             IconButton(
               key: const ValueKey(WidgetIdentifier.searchClearButton),
               icon: const Icon(Icons.close),
+              tooltip: materialLocalizations.closeButtonTooltip,
               onPressed: _clearSearch,
             ),
           const MainOverflowMenu(),
@@ -267,6 +270,7 @@ class _LandingPageState extends ConsumerState<LandingPage> {
       itemBuilder: (context, index) {
         final project = filteredProjects[index];
         return ProjectListTile(
+          key: ValueKey('search_${project.id ?? project.path}_$index'),
           project: project,
           imageService: imageService,
           index: index,
@@ -392,6 +396,41 @@ class _LandingPageState extends ConsumerState<LandingPage> {
         body: FutureBuilder(
           future: _projectsFuture,
           builder: (BuildContext context, AsyncSnapshot<List<Project>> snapshot) {
+            if (snapshot.connectionState == ConnectionState.done &&
+                snapshot.hasError) {
+              return Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.error_outline,
+                      size: 48,
+                      color: PaintroidTheme.of(context).onPrimaryColor,
+                    ),
+                    const SizedBox(height: 12),
+                    TextButton.icon(
+                      onPressed: () {
+                        if (_database != null) {
+                          setState(() {
+                            _projectsFuture = _getProjects();
+                          });
+                        }
+                      },
+                      icon: Icon(
+                        Icons.refresh,
+                        color: PaintroidTheme.of(context).onPrimaryColor,
+                      ),
+                      label: Text(
+                        localizations.retry,
+                        style: TextStyle(
+                          color: PaintroidTheme.of(context).onPrimaryColor,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }
             if (snapshot.connectionState == ConnectionState.done &&
                 snapshot.hasData) {
               final projects = snapshot.data!;

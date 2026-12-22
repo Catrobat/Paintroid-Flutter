@@ -681,4 +681,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get noProjectsFound => 'No projects found';
+
+  @override
+  String get retry => 'Retry';
 }
