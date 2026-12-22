@@ -14,6 +14,10 @@ extension on ImageFormat {
         return TextSpan(
           text: localizations.pocketpaintJpgMessageDialog,
         );
+      case ImageFormat.ora:
+        return TextSpan(
+          text: localizations.pocketpaintOraMessageDialog,
+        );
       case ImageFormat.catrobatImage:
         return TextSpan(
             text: localizations.pocketpaintCatrobatMessageDialog);

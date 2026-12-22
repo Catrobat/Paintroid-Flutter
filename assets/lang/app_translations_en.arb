@@ -207,5 +207,6 @@
   "saveChanges": "Save changes?",
   "saveChangesContent": "Do you want to save your changes?",
   "yes": "YES",
-  "no": "NO"
+  "no": "NO",
+  "pocketpaintOraMessageDialog": "OpenRaster format. Supports layers and transparency."
 }

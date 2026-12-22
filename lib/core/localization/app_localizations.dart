@@ -1345,6 +1345,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'NO'**
   String get no;
+
+  /// No description provided for @pocketpaintOraMessageDialog.
+  ///
+  /// In en, this message translates to:
+  /// **'OpenRaster format. Supports layers and transparency.'**
+  String get pocketpaintOraMessageDialog;
 }
 
 class _AppLocalizationsDelegate

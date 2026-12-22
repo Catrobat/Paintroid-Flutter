@@ -24,6 +24,10 @@ class PngMetaData extends ImageMetaData {
   const PngMetaData(String name) : super(name, ImageFormat.png);
 }
 
+class OraMetaData extends ImageMetaData {
+  const OraMetaData(String name) : super(name, ImageFormat.ora);
+}
+
 class CatrobatImageMetaData extends ImageMetaData {
   const CatrobatImageMetaData(String name)
       : super(name, ImageFormat.catrobatImage);
