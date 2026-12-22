@@ -1,7 +1,9 @@
 import 'dart:io';
+import 'dart:math';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
 import 'package:filesize/filesize.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -738,4 +740,98 @@ void main() {
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
     },
   );
+
+  double contrast(Color a, Color b) {
+    final la = a.computeLuminance(), lb = b.computeLuminance();
+    return (max(la, lb) + 0.05) / (min(la, lb) + 0.05);
+  }
+
+  /// Contrast between the menu dots and the pixel painted right next to them.
+  Future<double> menuButtonContrast(WidgetTester tester, String menuKey) async {
+    final menuIcon = find.descendant(
+      of: find.byKey(Key(menuKey)),
+      matching: find.byIcon(Icons.more_vert),
+    );
+    final iconColor = tester.widget<Icon>(menuIcon).color ??
+        IconTheme.of(tester.element(menuIcon)).color!;
+    // The test font draws the icon as a filled 24px square, so look just
+    // outside of it.
+    final besideDots = tester.getCenter(menuIcon) + const Offset(15, 0);
+    final boundary = tester.renderObject<RenderRepaintBoundary>(
+      find.byKey(const Key('screen')),
+    );
+    final backdrop = await tester.runAsync(() async {
+      final screen = await boundary.toImage();
+      final pixels = (await screen.toByteData())!;
+      final offset =
+          (besideDots.dy.floor() * screen.width + besideDots.dx.floor()) * 4;
+      screen.dispose();
+      return Color.fromARGB(
+        255,
+        pixels.getUint8(offset),
+        pixels.getUint8(offset + 1),
+        pixels.getUint8(offset + 2),
+      );
+    });
+    return contrast(iconColor, backdrop!);
+  }
+
+  for (final brightness in Brightness.values) {
+    for (final drawing in {
+      'white': Colors.white,
+      'black': Colors.black,
+      'grey': Colors.grey,
+      'transparent': Colors.transparent,
+    }.entries) {
+      testWidgets(
+        'Should keep project menu buttons visible in ${brightness.name} mode '
+        'on a ${drawing.key} drawing',
+        (tester) async {
+          tester.view.physicalSize = const Size(402, 874);
+          tester.view.devicePixelRatio = 1;
+          addTearDown(tester.view.reset);
+          tester.platformDispatcher.platformBrightnessTestValue = brightness;
+          addTearDown(
+            tester.platformDispatcher.clearPlatformBrightnessTestValue,
+          );
+
+          // Same shape as the preview, so the drawing is behind the button.
+          final png = await tester.runAsync(() async {
+            final recorder = ui.PictureRecorder();
+            Canvas(recorder).drawColor(drawing.value, BlendMode.src);
+            final image = await recorder.endRecording().toImage(1340, 1000);
+            final data = await image.toByteData(format: ui.ImageByteFormat.png);
+            return data!.buffer.asUint8List();
+          });
+          when(database.projectDAO).thenReturn(dao);
+          when(dao.getProjects()).thenAnswer((_) => Future.value(projects));
+          when(imageService.getProjectPreview(filePath))
+              .thenReturn(Result.ok(png!));
+
+          await tester.pumpWidget(
+            RepaintBoundary(key: const Key('screen'), child: sut),
+          );
+          await tester.pumpAndSettle();
+          await tester.runAsync(
+            () => precacheImage(
+              MemoryImage(png),
+              tester.element(find.byType(AppBar)),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          expect(
+            await menuButtonContrast(tester, 'ProjectOverflowMenu Key0'),
+            greaterThanOrEqualTo(3.0),
+            reason: 'latest project preview',
+          );
+          expect(
+            await menuButtonContrast(tester, 'ProjectOverflowMenu Key1'),
+            greaterThanOrEqualTo(3.0),
+            reason: 'project list',
+          );
+        },
+      );
+    }
+  }
 }
