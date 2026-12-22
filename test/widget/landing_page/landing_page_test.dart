@@ -20,6 +20,7 @@ import 'package:paintroid/core/providers/object/device_service.dart';
 import 'package:paintroid/core/providers/object/file_service.dart';
 import 'package:paintroid/core/providers/object/image_service.dart';
 import 'package:paintroid/core/providers/state/canvas_state_provider.dart';
+import 'package:paintroid/core/utils/widget_identifier.dart';
 import 'package:paintroid/ui/pages/landing_page/components/main_overflow_menu.dart';
 import 'package:paintroid/ui/pages/landing_page/components/project_list_tile.dart';
 import 'package:paintroid/ui/pages/landing_page/components/project_overflow_menu.dart';
@@ -736,6 +737,152 @@ void main() {
       await tester.pump();
 
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Should display search icon button in app bar',
+    (tester) async {
+      when(database.projectDAO).thenReturn(dao);
+      when(dao.getProjects()).thenAnswer((_) => Future.value([]));
+
+      await tester.pumpWidget(sut);
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const ValueKey(WidgetIdentifier.searchButton)),
+        findsOneWidget,
+      );
+      expect(find.byIcon(Icons.search), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Should expand app bar into search field and list all projects when search icon is tapped',
+    (tester) async {
+      when(database.projectDAO).thenReturn(dao);
+      when(dao.getProjects()).thenAnswer((_) => Future.value(projects));
+      when(imageService.getProjectPreview(filePath))
+          .thenReturn(Result.ok(testFile.readAsBytesSync()));
+
+      await tester.pumpWidget(sut);
+      await initializeAppAndLocalizations(tester);
+      await tester.pumpAndSettle();
+
+      // Default view shows 4 tiles (index 0 is in preview)
+      expect(find.byType(ProjectListTile), findsNWidgets(4));
+
+      await tester.tap(find.byKey(const ValueKey(WidgetIdentifier.searchButton)));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const ValueKey(WidgetIdentifier.searchField)),
+        findsOneWidget,
+      );
+      // Search view includes all 5 projects (including index 0)
+      expect(find.byType(ProjectListTile), findsNWidgets(5));
+      expect(find.text(localizations.myProjects), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'Should filter projects case-insensitively when typing in search field',
+    (tester) async {
+      final searchProjects = [
+        createProject('SunsetBeach'),
+        createProject('MountainView'),
+        createProject('sunset_city'),
+      ];
+      when(database.projectDAO).thenReturn(dao);
+      when(dao.getProjects()).thenAnswer((_) => Future.value(searchProjects));
+      when(imageService.getProjectPreview(filePath))
+          .thenReturn(Result.ok(testFile.readAsBytesSync()));
+
+      await tester.pumpWidget(sut);
+      await initializeAppAndLocalizations(tester);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey(WidgetIdentifier.searchButton)));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.byKey(const ValueKey(WidgetIdentifier.searchField)),
+        'SUNSET',
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ProjectListTile), findsNWidgets(2));
+      expect(find.text('SunsetBeach'), findsOneWidget);
+      expect(find.text('sunset_city'), findsOneWidget);
+      expect(find.text('MountainView'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'Should show no projects found message when search query has no matches',
+    (tester) async {
+      when(database.projectDAO).thenReturn(dao);
+      when(dao.getProjects()).thenAnswer((_) => Future.value(projects));
+      when(imageService.getProjectPreview(filePath))
+          .thenReturn(Result.ok(testFile.readAsBytesSync()));
+
+      await tester.pumpWidget(sut);
+      await initializeAppAndLocalizations(tester);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey(WidgetIdentifier.searchButton)));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.byKey(const ValueKey(WidgetIdentifier.searchField)),
+        'nonexistent_project',
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ProjectListTile), findsNothing);
+      expect(find.text(localizations.noProjectsFound), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Should clear query on clear button tap and close search on back button tap',
+    (tester) async {
+      when(database.projectDAO).thenReturn(dao);
+      when(dao.getProjects()).thenAnswer((_) => Future.value(projects));
+      when(imageService.getProjectPreview(filePath))
+          .thenReturn(Result.ok(testFile.readAsBytesSync()));
+
+      await tester.pumpWidget(sut);
+      await initializeAppAndLocalizations(tester);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey(WidgetIdentifier.searchButton)));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.byKey(const ValueKey(WidgetIdentifier.searchField)),
+        'project1',
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(ProjectListTile), findsOneWidget);
+
+      await tester.tap(
+        find.byKey(const ValueKey(WidgetIdentifier.searchClearButton)),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(ProjectListTile), findsNWidgets(5));
+
+      await tester.tap(
+        find.byKey(const ValueKey(WidgetIdentifier.searchCloseButton)),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const ValueKey(WidgetIdentifier.searchField)),
+        findsNothing,
+      );
+      expect(find.text(localizations.myProjects), findsOneWidget);
+      expect(find.byType(ProjectListTile), findsNWidgets(4));
     },
   );
 }

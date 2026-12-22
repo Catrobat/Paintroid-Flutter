@@ -36,9 +36,19 @@ class LandingPage extends ConsumerStatefulWidget {
 }
 
 class _LandingPageState extends ConsumerState<LandingPage> {
-  late ProjectDatabase database;
+  ProjectDatabase? _database;
+  Future<List<Project>>? _projectsFuture;
   late IFileService fileService;
   late IImageService imageService;
+  bool _isSearching = false;
+  String _searchQuery = '';
+  final TextEditingController _searchController = TextEditingController();
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -94,12 +104,18 @@ class _LandingPageState extends ConsumerState<LandingPage> {
   }
 
   Future<List<Project>> _getProjects() async {
-    return database.projectDAO.getProjects();
+    return _database!.projectDAO.getProjects();
   }
 
   Future<void> _navigateToPocketPaint() async {
     await Navigator.pushNamed(context, '/PocketPaint');
-     if (mounted){setState(() {});}
+    if (mounted) {
+      setState(() {
+        if (_database != null) {
+          _projectsFuture = _getProjects();
+        }
+      });
+    }
   }
 
   Future<bool> _loadProject(IOHandler ioHandler, Project project) async {
@@ -137,101 +153,260 @@ class _LandingPageState extends ConsumerState<LandingPage> {
     }
   }
 
+  void _startSearch() {
+    setState(() {
+      _isSearching = true;
+    });
+  }
+
+  void _stopSearch() {
+    setState(() {
+      _isSearching = false;
+      _searchQuery = '';
+      _searchController.clear();
+    });
+  }
+
+  void _clearSearch() {
+    setState(() {
+      _searchQuery = '';
+      _searchController.clear();
+    });
+  }
+
+  void _onSearchChanged(String query) {
+    setState(() {
+      _searchQuery = query;
+    });
+  }
+
+  List<Project> _filterProjects(List<Project> projects) {
+    final trimmedQuery = _searchQuery.trim().toLowerCase();
+    if (trimmedQuery.isEmpty) {
+      return projects;
+    }
+    return projects
+        .where((project) => project.name.toLowerCase().contains(trimmedQuery))
+        .toList();
+  }
+
+  PreferredSizeWidget _buildAppBar(
+    BuildContext context,
+    AppLocalizations localizations,
+  ) {
+    if (_isSearching) {
+      final onPrimaryColor = PaintroidTheme.of(context).onPrimaryColor;
+      return AppBar(
+        leading: IconButton(
+          key: const ValueKey(WidgetIdentifier.searchCloseButton),
+          icon: const Icon(Icons.arrow_back),
+          onPressed: _stopSearch,
+        ),
+        title: TextField(
+          key: const ValueKey(WidgetIdentifier.searchField),
+          controller: _searchController,
+          autofocus: true,
+          onChanged: _onSearchChanged,
+          style: TextStyle(color: onPrimaryColor),
+          cursorColor: onPrimaryColor,
+          decoration: InputDecoration(
+            hintText: localizations.searchProjects,
+            hintStyle: TextStyle(
+              color: onPrimaryColor.withValues(alpha: 0.7),
+            ),
+            border: InputBorder.none,
+          ),
+        ),
+        actions: [
+          if (_searchQuery.isNotEmpty)
+            IconButton(
+              key: const ValueKey(WidgetIdentifier.searchClearButton),
+              icon: const Icon(Icons.close),
+              onPressed: _clearSearch,
+            ),
+          const MainOverflowMenu(),
+        ],
+      );
+    }
+
+    return AppBar(
+      title: Text(widget.title),
+      actions: [
+        IconButton(
+          key: const ValueKey(WidgetIdentifier.searchButton),
+          icon: const Icon(Icons.search),
+          tooltip: localizations.searchProjects,
+          onPressed: _startSearch,
+        ),
+        const MainOverflowMenu(),
+      ],
+    );
+  }
+
+  Widget _buildSearchResults(
+    BuildContext context,
+    AppLocalizations localizations,
+    List<Project> projects,
+    IOHandler ioHandler,
+  ) {
+    final filteredProjects = _filterProjects(projects);
+    if (filteredProjects.isEmpty) {
+      return Center(
+        child: Text(
+          localizations.noProjectsFound,
+          style: TextStyle(
+            color: PaintroidTheme.of(context).onPrimaryColor,
+            fontSize: 16,
+          ),
+        ),
+      );
+    }
+
+    return ListView.builder(
+      itemCount: filteredProjects.length,
+      itemBuilder: (context, index) {
+        final project = filteredProjects[index];
+        return ProjectListTile(
+          project: project,
+          imageService: imageService,
+          index: index,
+          onTap: () async {
+            _clearCanvas();
+            _openProject(project, ioHandler, ref);
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildDefaultBody(
+    BuildContext context,
+    AppLocalizations localizations,
+    List<Project> projects,
+    IOHandler ioHandler,
+  ) {
+    Project? latestModifiedProject;
+    if (projects.isNotEmpty) {
+      latestModifiedProject = projects[0];
+    }
+
+    return Column(
+      children: [
+        Flexible(
+          flex: 2,
+          child: _ProjectPreview(
+            ioHandler: ioHandler,
+            imageService: imageService,
+            latestModifiedProject: latestModifiedProject,
+            onProjectPreviewTap: () {
+              if (latestModifiedProject != null) {
+                _openProject(latestModifiedProject, ioHandler, ref);
+              } else {
+                _clearCanvas();
+                _navigateToPocketPaint();
+              }
+            },
+          ),
+        ),
+        Container(
+          color: PaintroidTheme.of(context).primaryContainerColor,
+          padding: const EdgeInsets.all(20),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: Text(
+              localizations.myProjects,
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: 20,
+                color: PaintroidTheme.of(context).onSurfaceColor,
+              ),
+            ),
+          ),
+        ),
+        Flexible(
+          flex: 3,
+          child: ListView.builder(
+            itemBuilder: (context, index) {
+              if (index != 0) {
+                final project = projects[index];
+                return ProjectListTile(
+                  project: project,
+                  imageService: imageService,
+                  index: index,
+                  onTap: () async {
+                    _clearCanvas();
+                    _openProject(project, ioHandler, ref);
+                  },
+                );
+              }
+              return Container();
+            },
+            itemCount: projects.length,
+          ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     ToastContext().init(context);
     final localizations = AppLocalizations.of(context);
 
+    ref.listen<AsyncValue<ProjectDatabase>>(
+      ProjectDatabase.provider,
+      (_, next) {
+        next.whenData((value) {
+          _database = value;
+          _projectsFuture = _getProjects();
+        });
+      },
+    );
+
     final db = ref.watch(ProjectDatabase.provider);
     db.when(
-      data: (value) => database = value,
+      data: (value) {
+        if (_database == null) {
+          _database = value;
+          _projectsFuture = _getProjects();
+        }
+      },
       error: (err, stacktrace) =>
           ToastUtils.showShortToast(message: 'Error: $err'),
       loading: () {},
     );
     final ioHandler = ref.watch(IOHandler.provider);
-    Project? latestModifiedProject;
     fileService = ref.watch(IFileService.provider);
     imageService = ref.watch(IImageService.provider);
 
-    return Scaffold(
-      backgroundColor: PaintroidTheme.of(context).primaryColor,
-      appBar: AppBar(
-        title: Text(widget.title),
-        actions: const [MainOverflowMenu()],
-      ),
-      body: FutureBuilder(
-        future: _getProjects(),
-        builder: (BuildContext context, AsyncSnapshot<List<Project>> snapshot) {
-          if (snapshot.connectionState == ConnectionState.done &&
-              snapshot.hasData) {
-            if (snapshot.data!.isNotEmpty) {
-              latestModifiedProject = snapshot.data![0];
+    return PopScope(
+      canPop: !_isSearching,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _isSearching) {
+          _stopSearch();
+        }
+      },
+      child: Scaffold(
+        backgroundColor: PaintroidTheme.of(context).primaryColor,
+        appBar: _buildAppBar(context, localizations),
+        body: FutureBuilder(
+          future: _projectsFuture,
+          builder: (BuildContext context, AsyncSnapshot<List<Project>> snapshot) {
+            if (snapshot.connectionState == ConnectionState.done &&
+                snapshot.hasData) {
+              final projects = snapshot.data!;
+              return _isSearching
+                  ? _buildSearchResults(context, localizations, projects, ioHandler)
+                  : _buildDefaultBody(context, localizations, projects, ioHandler);
+            } else {
+              return Center(
+                child: CircularProgressIndicator(
+                  backgroundColor: PaintroidTheme.of(context).fabBackgroundColor,
+                ),
+              );
             }
-            return Column(
-              children: [
-                Flexible(
-                  flex: 2,
-                  child: _ProjectPreview(
-                      ioHandler: ioHandler,
-                      imageService: imageService,
-                      latestModifiedProject: latestModifiedProject,
-                      onProjectPreviewTap: () {
-                        if (latestModifiedProject != null) {
-                          _openProject(latestModifiedProject, ioHandler, ref);
-                        } else {
-                          _clearCanvas();
-                          _navigateToPocketPaint();
-                        }
-                      }),
-                ),
-                Container(
-                  color: PaintroidTheme.of(context).primaryContainerColor,
-                  padding: const EdgeInsets.all(20),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      localizations.myProjects,
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 20,
-                        color: PaintroidTheme.of(context).onSurfaceColor,
-                      ),
-                    ),
-                  ),
-                ),
-                Flexible(
-                  flex: 3,
-                  child: ListView.builder(
-                    itemBuilder: (context, index) {
-                      if (index != 0) {
-                        Project project = snapshot.data![index];
-                        return ProjectListTile(
-                          project: project,
-                          imageService: imageService,
-                          index: index,
-                          onTap: () async {
-                            _clearCanvas();
-                            _openProject(project, ioHandler, ref);
-                          },
-                        );
-                      }
-                      return Container();
-                    },
-                    itemCount: snapshot.data?.length,
-                  ),
-                ),
-              ],
-            );
-          } else {
-            return Center(
-              child: CircularProgressIndicator(
-                backgroundColor: PaintroidTheme.of(context).fabBackgroundColor,
-              ),
-            );
-          }
-        },
-      ),
+          },
+        ),
       floatingActionButton: Column(
         mainAxisAlignment: MainAxisAlignment.end,
         children: [
@@ -262,6 +437,7 @@ class _LandingPageState extends ConsumerState<LandingPage> {
             },
           ),
         ],
+      ),
       ),
     );
   }

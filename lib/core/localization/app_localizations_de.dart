@@ -684,4 +684,10 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get no => 'NO';
+
+  @override
+  String get searchProjects => 'Projekte suchen...';
+
+  @override
+  String get noProjectsFound => 'Keine Projekte gefunden';
 }

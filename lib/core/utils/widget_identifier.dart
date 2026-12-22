@@ -10,6 +10,10 @@ class WidgetIdentifier {
   static const dashedStyleChip = 'DashedStyleChip';
   static const fillAndDashedStyleChip = 'FillAndDashedStyleChip';
   static const backButton = 'BackButton';
+  static const searchButton = 'SearchButton';
+  static const searchField = 'SearchField';
+  static const searchCloseButton = 'SearchCloseButton';
+  static const searchClearButton = 'SearchClearButton';
 
   // GenericDialogAction
   static const genericDialogActionDone = 'GenericDialogActionDone';
