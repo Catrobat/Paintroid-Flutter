@@ -684,4 +684,8 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get no => 'NO';
+
+  @override
+  String get pocketpaintOraMessageDialog =>
+      'OpenRaster-Format. Unterstützt Ebenen und Transparenz.';
 }
