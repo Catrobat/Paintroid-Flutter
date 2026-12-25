@@ -578,4 +578,65 @@ void main() {
       expect(find.widgetWithText(GenericDialog, localizations.overwriteButtonText.toUpperCase()), findsOneWidget);
     });
   }
+
+  Future<void> openOverwriteDialog(WidgetTester tester) async {
+    const projectName = 'existing-project';
+    const fileName = '$projectName.catrobat-image';
+
+    when(mockDao.getProjects()).thenAnswer((_) => Future.value([]));
+    when(mockFileService.checkIfFileExistsInApplicationDirectory(fileName))
+        .thenAnswer((_) => Future.value(true));
+    when(mockFileService.deleteFileInApplicationDirectory(fileName))
+        .thenAnswer((_) => Future.value(Result.ok(testFile)));
+
+    await tester.pumpWidget(sut);
+    await initializeAppAndLocalizations(tester);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithIcon(FloatingActionButton, Icons.add));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(localizations.menuSaveProject));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+        find.widgetWithText(TextFormField, localizations.dialogSaveProjectName),
+        projectName);
+    await tester.tap(find.widgetWithText(
+        TextButton, localizations.saveButtonText.toUpperCase()));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(GenericDialog), findsOneWidget);
+  }
+
+  void expectNothingOverwritten() {
+    expect(find.byType(GenericDialog), findsNothing);
+    verifyNever(mockFileService.deleteFileInApplicationDirectory(
+        'existing-project.catrobat-image'));
+  }
+
+  if (testID == -1 || testID == 17) {
+    testWidgets(
+        '[LANDING_PAGE]: Should not overwrite project when tapping outside the dialog',
+        (WidgetTester tester) async {
+      await openOverwriteDialog(tester);
+
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pumpAndSettle();
+
+      expectNothingOverwritten();
+    });
+  }
+
+  if (testID == -1 || testID == 18) {
+    testWidgets(
+        '[LANDING_PAGE]: Should not overwrite project when leaving the dialog with the back button',
+        (WidgetTester tester) async {
+      await openOverwriteDialog(tester);
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+
+      expectNothingOverwritten();
+    });
+  }
 }

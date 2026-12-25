@@ -309,8 +309,10 @@ class IOHandler {
     );
   }
 
+  /// Returns [true] if overwriting was canceled.
+  /// Closing the dialog without choosing an option also counts as canceled.
   Future<bool> _showOverwriteDialog(BuildContext context) async {
-    return await showOverwriteDialog(context) ?? false;
+    return await showOverwriteDialog(context) ?? true;
   }
 
   Future<bool> _deleteFileAndAssociatedProject(CatrobatImageMetaData imageData,
