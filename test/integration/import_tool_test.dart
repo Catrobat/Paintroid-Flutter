@@ -74,6 +74,11 @@ void main() {
 
   ImportTool getImportTool() => UIInteraction.getCurrentTool() as ImportTool;
 
+  Future<Color> getCenterColor() => UIInteraction.getDrawnPixelColor(
+    CanvasPosition.centerX,
+    CanvasPosition.centerY,
+  );
+
   Future<void> openGallery(
     WidgetTester tester,
     Result<Uint8List, Failure> pickResult,
@@ -102,12 +107,12 @@ void main() {
     ) async {
       await importImage(tester);
 
-      expect(await UIInteraction.getCenterPixelColor(), Colors.transparent);
+      expect(await getCenterColor(), Colors.transparent);
       expect(UIInteraction.getUndoStackLength(), 0);
 
       await confirmImport(tester);
 
-      expect(await UIInteraction.getCenterPixelColor(), importedColor);
+      expect(await getCenterColor(), importedColor);
     });
   }
 
@@ -125,13 +130,13 @@ void main() {
       await confirmImport(tester);
 
       expect(
-        await UIInteraction.getPixelColor(
+        await UIInteraction.getDrawnPixelColor(
           CanvasPosition.halfwayLeft,
           CanvasPosition.halfwayTop,
         ),
         importedColor,
       );
-      expect(await UIInteraction.getCenterPixelColor(), Colors.transparent);
+      expect(await getCenterColor(), Colors.transparent);
     });
   }
 
@@ -141,10 +146,10 @@ void main() {
       await confirmImport(tester);
 
       await UIInteraction.clickUndo();
-      expect(await UIInteraction.getCenterPixelColor(), Colors.transparent);
+      expect(await getCenterColor(), Colors.transparent);
 
       await UIInteraction.clickRedo();
-      expect(await UIInteraction.getCenterPixelColor(), importedColor);
+      expect(await getCenterColor(), importedColor);
     });
   }
 
