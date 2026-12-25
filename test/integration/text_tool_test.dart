@@ -112,7 +112,7 @@ void main() {
     }
 
     Future<Color> getColorNear(int x, int y) =>
-        UIInteraction.getPixelColor(x, y, radius: 10);
+        UIInteraction.getDrawnPixelColor(x, y, radius: 10);
 
     testWidgets('should draw text on the canvas only after the checkmark',
         (WidgetTester tester) async {
