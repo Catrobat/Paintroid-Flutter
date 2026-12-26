@@ -39,8 +39,9 @@ class _PipettePageState extends State<PipettePage> {
   }
 
   Future<void> _loadImageBytes() async {
-    final byteData =
-        await widget.snapshot.toByteData(format: ui.ImageByteFormat.rawRgba);
+    // rawRgba is premultiplied and would darken semi-transparent colors.
+    final byteData = await widget.snapshot
+        .toByteData(format: ui.ImageByteFormat.rawStraightRgba);
     if (mounted) {
       setState(() {
         _imageBytes = byteData;
