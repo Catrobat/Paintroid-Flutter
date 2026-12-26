@@ -9,12 +9,14 @@ class ImagePreview extends StatelessWidget {
   final Project? project;
   final double? width;
   final Color color;
+  final BoxBorder? border;
   final IImageService imageService;
 
   const ImagePreview({
     super.key,
     this.width,
     required this.color,
+    this.border,
     this.project,
     required this.imageService,
   });
@@ -50,10 +52,12 @@ class ImagePreview extends StatelessWidget {
       return Container(
         width: width!,
         decoration: imgPreview,
+        foregroundDecoration: BoxDecoration(border: border),
       );
     } else {
       return Container(
         decoration: imgPreview,
+        foregroundDecoration: BoxDecoration(border: border),
       );
     }
   }
