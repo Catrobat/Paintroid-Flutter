@@ -36,6 +36,8 @@ class LandingPage extends ConsumerStatefulWidget {
 }
 
 class _LandingPageState extends ConsumerState<LandingPage> {
+  static const _previewHeightFactor = 0.36;
+
   late ProjectDatabase database;
   late IFileService fileService;
   late IImageService imageService;
@@ -168,44 +170,49 @@ class _LandingPageState extends ConsumerState<LandingPage> {
             if (snapshot.data!.isNotEmpty) {
               latestModifiedProject = snapshot.data![0];
             }
-            return Column(
-              children: [
-                Flexible(
-                  flex: 2,
-                  child: _ProjectPreview(
-                      ioHandler: ioHandler,
-                      imageService: imageService,
-                      latestModifiedProject: latestModifiedProject,
-                      onProjectPreviewTap: () {
-                        if (latestModifiedProject != null) {
-                          _openProject(latestModifiedProject, ioHandler, ref);
-                        } else {
-                          _clearCanvas();
-                          _navigateToPocketPaint();
-                        }
-                      }),
-                ),
-                Container(
-                  color: PaintroidTheme.of(context).primaryContainerColor,
-                  padding: const EdgeInsets.all(20),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      localizations.myProjects,
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 20,
-                        color: PaintroidTheme.of(context).onSurfaceColor,
+            final projects = snapshot.data!;
+            return LayoutBuilder(
+              builder: (context, constraints) => CustomScrollView(
+                slivers: [
+                  SliverToBoxAdapter(
+                    child: SizedBox(
+                      height: constraints.maxHeight * _previewHeightFactor,
+                      child: _ProjectPreview(
+                          ioHandler: ioHandler,
+                          imageService: imageService,
+                          latestModifiedProject: latestModifiedProject,
+                          onProjectPreviewTap: () {
+                            if (latestModifiedProject != null) {
+                              _openProject(
+                                  latestModifiedProject, ioHandler, ref);
+                            } else {
+                              _clearCanvas();
+                              _navigateToPocketPaint();
+                            }
+                          }),
+                    ),
+                  ),
+                  SliverToBoxAdapter(
+                    child: Container(
+                      color: PaintroidTheme.of(context).primaryContainerColor,
+                      padding: const EdgeInsets.all(20),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          localizations.myProjects,
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 20,
+                            color: PaintroidTheme.of(context).onSurfaceColor,
+                          ),
+                        ),
                       ),
                     ),
                   ),
-                ),
-                Flexible(
-                  flex: 3,
-                  child: ListView.builder(
+                  SliverList.builder(
                     itemBuilder: (context, index) {
                       if (index != 0) {
-                        Project project = snapshot.data![index];
+                        Project project = projects[index];
                         return ProjectListTile(
                           project: project,
                           imageService: imageService,
@@ -218,10 +225,10 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                       }
                       return Container();
                     },
-                    itemCount: snapshot.data?.length,
+                    itemCount: projects.length,
                   ),
-                ),
-              ],
+                ],
+              ),
             );
           } else {
             return Center(
@@ -237,7 +244,7 @@ class _LandingPageState extends ConsumerState<LandingPage> {
         children: [
           CustomActionButton(
             heroTag: 'import_image',
-            icon: Icons.file_download,
+            icon: Icons.folder_open,
             hint: localizations.menuLoadImage,
             onPressed: () async {
               _clearCanvas();
