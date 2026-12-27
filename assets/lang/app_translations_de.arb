@@ -107,6 +107,7 @@
   "textToolDialogUnderlineShortcut": "U",
   "textToolDialogItalicShortcut": "K",
   "textToolDialogBoldShortcut": "F",
+  "textToolDialogOutline": "Kontur",
   "textToolDialogInputHint": "Tippe hier, um zu schreiben",
   "textToolDialogFontMonospace": "Monospace",
   "textToolDialogFontSerif": "Serif",

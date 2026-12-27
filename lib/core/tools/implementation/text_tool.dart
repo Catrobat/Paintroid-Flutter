@@ -1,14 +1,21 @@
 import 'dart:math' as math;
+import 'dart:ui' show lerpDouble;
 import 'package:flutter/material.dart';
 import 'package:paintroid/core/commands/graphic_factory/graphic_factory.dart';
 import 'package:paintroid/core/enums/bounding_box_action.dart';
 import 'package:paintroid/core/tools/bounding_box.dart';
 import 'package:paintroid/core/tools/tool.dart';
+import 'package:paintroid/core/utils/outlined_text.dart';
 import 'package:paintroid/core/providers/state/text_tool_options_state_data.dart';
 
 const double _kTextSizeMagnificationFactor = 3.0;
 const double _kBoxOffset = 20.0;
 const double _kMinDrawableArea = 1.0;
+
+// Outline widths, relative to the font size, that just fill the letters of the
+// available fonts.
+const double _kMaxOutlineFactor = 0.06;
+const double _kMaxOutlineFactorBold = 0.09;
 
 class TextTool extends Tool {
   BoundingBox boundingBox;
@@ -46,6 +53,21 @@ class TextTool extends Tool {
           options.isUnderline ? TextDecoration.underline : TextDecoration.none,
       fontFamily: options.fontFamily,
       textBaseline: TextBaseline.alphabetic,
+    );
+  }
+
+  /// Null if the text is drawn without outline. That includes a thickness of
+  /// 100 percent, which is the same as filled text.
+  double? get _outlineWidth {
+    if (!options.isOutlined || options.outlineThickness >= 100) return null;
+    final maxFactor =
+        options.isBold ? _kMaxOutlineFactorBold : _kMaxOutlineFactor;
+    final maxWidth =
+        options.fontSize * _kTextSizeMagnificationFactor * maxFactor;
+    return lerpDouble(
+      1,
+      math.max(1, maxWidth),
+      options.outlineThickness / 100,
     );
   }
 
@@ -167,6 +189,7 @@ class TextTool extends Tool {
       effectiveAngle,
       scaleX: scaleX,
       scaleY: scaleY,
+      outlineWidth: _outlineWidth,
     );
     commandManager.addGraphicCommand(command);
     commandManager.clearRedoStack();
@@ -218,7 +241,12 @@ class TextTool extends Tool {
     canvas.translate(boundingBox.center.dx, boundingBox.center.dy);
     canvas.rotate(effectiveAngle);
     canvas.scale(scaleX, scaleY);
-    painter.paint(canvas, Offset(-painter.width / 2, -painter.height / 2));
+    paintCenteredText(
+      canvas,
+      options.text,
+      style,
+      outlineWidth: _outlineWidth,
+    );
     canvas.restore();
   }
 

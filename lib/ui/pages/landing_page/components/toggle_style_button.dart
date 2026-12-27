@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:paintroid/ui/shared/icon_svg.dart';
 import 'package:paintroid/ui/theme/data/paintroid_theme.dart';
 
 class ToggleStyleButton extends StatelessWidget {
@@ -7,12 +8,16 @@ class ToggleStyleButton extends StatelessWidget {
   final VoidCallback onTap;
   final String mode;
 
+  /// Shown instead of [label], which is then only read by screen readers.
+  final String? iconPath;
+
   const ToggleStyleButton({
     super.key,
     required this.label,
     required this.selected,
     required this.onTap,
-    required this.mode,   
+    required this.mode,
+    this.iconPath,
   });
 
   @override
@@ -43,10 +48,20 @@ class ToggleStyleButton extends StatelessWidget {
           width: 32,
           height: 32,
           child: Center(
-            child: Text(
-              label,
-              style: style,
-            ),
+            child: iconPath == null
+                ? Text(
+                    label,
+                    style: style,
+                  )
+                : Semantics(
+                    label: label,
+                    child: IconSvg(
+                      path: iconPath!,
+                      width: 24,
+                      height: 24,
+                      color: style.color,
+                    ),
+                  ),
           ),
         ),
       ),

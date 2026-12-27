@@ -22,6 +22,10 @@ mixin _$TextToolOptionsStateData {
   bool get isBold => throw _privateConstructorUsedError;
   bool get isItalic => throw _privateConstructorUsedError;
   bool get isUnderline => throw _privateConstructorUsedError;
+  bool get isOutlined => throw _privateConstructorUsedError;
+
+  /// Thickness of the outline in percent: 0 is one pixel, 100 fills the text.
+  double get outlineThickness => throw _privateConstructorUsedError;
   String get fontFamily => throw _privateConstructorUsedError;
 
   @JsonKey(ignore: true)
@@ -42,6 +46,8 @@ abstract class $TextToolOptionsStateDataCopyWith<$Res> {
       bool isBold,
       bool isItalic,
       bool isUnderline,
+      bool isOutlined,
+      double outlineThickness,
       String fontFamily});
 }
 
@@ -65,6 +71,8 @@ class _$TextToolOptionsStateDataCopyWithImpl<$Res,
     Object? isBold = null,
     Object? isItalic = null,
     Object? isUnderline = null,
+    Object? isOutlined = null,
+    Object? outlineThickness = null,
     Object? fontFamily = null,
   }) {
     return _then(_value.copyWith(
@@ -92,6 +100,14 @@ class _$TextToolOptionsStateDataCopyWithImpl<$Res,
           ? _value.isUnderline
           : isUnderline // ignore: cast_nullable_to_non_nullable
               as bool,
+      isOutlined: null == isOutlined
+          ? _value.isOutlined
+          : isOutlined // ignore: cast_nullable_to_non_nullable
+              as bool,
+      outlineThickness: null == outlineThickness
+          ? _value.outlineThickness
+          : outlineThickness // ignore: cast_nullable_to_non_nullable
+              as double,
       fontFamily: null == fontFamily
           ? _value.fontFamily
           : fontFamily // ignore: cast_nullable_to_non_nullable
@@ -116,6 +132,8 @@ abstract class _$$TextToolOptionsStateDataImplCopyWith<$Res>
       bool isBold,
       bool isItalic,
       bool isUnderline,
+      bool isOutlined,
+      double outlineThickness,
       String fontFamily});
 }
 
@@ -138,6 +156,8 @@ class __$$TextToolOptionsStateDataImplCopyWithImpl<$Res>
     Object? isBold = null,
     Object? isItalic = null,
     Object? isUnderline = null,
+    Object? isOutlined = null,
+    Object? outlineThickness = null,
     Object? fontFamily = null,
   }) {
     return _then(_$TextToolOptionsStateDataImpl(
@@ -165,6 +185,14 @@ class __$$TextToolOptionsStateDataImplCopyWithImpl<$Res>
           ? _value.isUnderline
           : isUnderline // ignore: cast_nullable_to_non_nullable
               as bool,
+      isOutlined: null == isOutlined
+          ? _value.isOutlined
+          : isOutlined // ignore: cast_nullable_to_non_nullable
+              as bool,
+      outlineThickness: null == outlineThickness
+          ? _value.outlineThickness
+          : outlineThickness // ignore: cast_nullable_to_non_nullable
+              as double,
       fontFamily: null == fontFamily
           ? _value.fontFamily
           : fontFamily // ignore: cast_nullable_to_non_nullable
@@ -183,6 +211,8 @@ class _$TextToolOptionsStateDataImpl implements _TextToolOptionsStateData {
       this.isBold = false,
       this.isItalic = false,
       this.isUnderline = false,
+      this.isOutlined = false,
+      this.outlineThickness = 0.0,
       this.fontFamily = 'Roboto'});
 
   @override
@@ -205,11 +235,19 @@ class _$TextToolOptionsStateDataImpl implements _TextToolOptionsStateData {
   final bool isUnderline;
   @override
   @JsonKey()
+  final bool isOutlined;
+
+  /// Thickness of the outline in percent: 0 is one pixel, 100 fills the text.
+  @override
+  @JsonKey()
+  final double outlineThickness;
+  @override
+  @JsonKey()
   final String fontFamily;
 
   @override
   String toString() {
-    return 'TextToolOptionsStateData(text: $text, fontSize: $fontSize, isAutoSize: $isAutoSize, isBold: $isBold, isItalic: $isItalic, isUnderline: $isUnderline, fontFamily: $fontFamily)';
+    return 'TextToolOptionsStateData(text: $text, fontSize: $fontSize, isAutoSize: $isAutoSize, isBold: $isBold, isItalic: $isItalic, isUnderline: $isUnderline, isOutlined: $isOutlined, outlineThickness: $outlineThickness, fontFamily: $fontFamily)';
   }
 
   @override
@@ -227,13 +265,17 @@ class _$TextToolOptionsStateDataImpl implements _TextToolOptionsStateData {
                 other.isItalic == isItalic) &&
             (identical(other.isUnderline, isUnderline) ||
                 other.isUnderline == isUnderline) &&
+            (identical(other.isOutlined, isOutlined) ||
+                other.isOutlined == isOutlined) &&
+            (identical(other.outlineThickness, outlineThickness) ||
+                other.outlineThickness == outlineThickness) &&
             (identical(other.fontFamily, fontFamily) ||
                 other.fontFamily == fontFamily));
   }
 
   @override
   int get hashCode => Object.hash(runtimeType, text, fontSize, isAutoSize,
-      isBold, isItalic, isUnderline, fontFamily);
+      isBold, isItalic, isUnderline, isOutlined, outlineThickness, fontFamily);
 
   @JsonKey(ignore: true)
   @override
@@ -251,6 +293,8 @@ abstract class _TextToolOptionsStateData implements TextToolOptionsStateData {
       final bool isBold,
       final bool isItalic,
       final bool isUnderline,
+      final bool isOutlined,
+      final double outlineThickness,
       final String fontFamily}) = _$TextToolOptionsStateDataImpl;
 
   @override
@@ -265,6 +309,12 @@ abstract class _TextToolOptionsStateData implements TextToolOptionsStateData {
   bool get isItalic;
   @override
   bool get isUnderline;
+  @override
+  bool get isOutlined;
+  @override
+
+  /// Thickness of the outline in percent: 0 is one pixel, 100 fills the text.
+  double get outlineThickness;
   @override
   String get fontFamily;
   @override

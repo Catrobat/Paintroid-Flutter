@@ -48,6 +48,16 @@ class TextToolOptionsStateProvider extends _$TextToolOptionsStateProvider {
     _updateTextTool();
   }
 
+  void toggleOutline() {
+    state = state.copyWith(isOutlined: !state.isOutlined);
+    _updateTextTool();
+  }
+
+  void setOutlineThickness(double thickness) {
+    state = state.copyWith(outlineThickness: thickness);
+    _updateTextTool();
+  }
+
   void setAutoSize(bool value) {
     if (state.isAutoSize == value) {
       return;

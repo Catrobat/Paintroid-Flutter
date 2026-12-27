@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:paintroid/core/providers/object/tools/text_tool_options_state_provider.dart';
 import 'package:paintroid/ui/pages/landing_page/components/toggle_style_button.dart';
+import 'package:paintroid/ui/pages/workspace_page/components/bottom_bar/tool_options/widgets/outline_thickness_slider.dart';
 import 'package:paintroid/ui/theme/data/paintroid_theme.dart';
 import 'package:paintroid/core/localization/app_localizations.dart';
 
@@ -88,6 +89,15 @@ class _TextToolOptionsState extends ConsumerState<TextToolOptions> {
               ),
               const Spacer(),
               ToggleStyleButton(
+                key: const Key('text_tool_outline'),
+                label: localizations.textToolDialogOutline,
+                selected: options.isOutlined,
+                onTap: notifier.toggleOutline,
+                mode: 'O',
+                iconPath: 'assets/svg/ic_text_outline.svg',
+              ),
+              const SizedBox(width: 8),
+              ToggleStyleButton(
                 label: localizations.textToolDialogUnderlineShortcut,
                 selected: options.isUnderline,
                 onTap: notifier.toggleUnderline,
@@ -110,6 +120,7 @@ class _TextToolOptionsState extends ConsumerState<TextToolOptions> {
             ],
           ),
         ),
+        if (options.isOutlined) const OutlineThicknessSlider(),
         const Spacer(),
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
