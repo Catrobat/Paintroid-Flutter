@@ -209,23 +209,28 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                       ),
                     ),
                   ),
-                  SliverList.builder(
-                    itemBuilder: (context, index) {
-                      if (index != 0) {
-                        Project project = projects[index];
-                        return ProjectListTile(
-                          project: project,
-                          imageService: imageService,
-                          index: index,
-                          onTap: () async {
-                            _clearCanvas();
-                            _openProject(project, ioHandler, ref);
-                          },
-                        );
-                      }
-                      return Container();
-                    },
-                    itemCount: projects.length,
+                  SliverSafeArea(
+                    left: false,
+                    top: false,
+                    right: false,
+                    sliver: SliverList.builder(
+                      itemBuilder: (context, index) {
+                        if (index != 0) {
+                          Project project = projects[index];
+                          return ProjectListTile(
+                            project: project,
+                            imageService: imageService,
+                            index: index,
+                            onTap: () async {
+                              _clearCanvas();
+                              _openProject(project, ioHandler, ref);
+                            },
+                          );
+                        }
+                        return Container();
+                      },
+                      itemCount: projects.length,
+                    ),
                   ),
                 ],
               ),

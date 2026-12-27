@@ -409,6 +409,40 @@ void main() {
   );
 
   testWidgets(
+    'Should keep the last project above the system navigation bar',
+    (tester) async {
+      const navigationBarHeight = 48.0;
+      tester.view.padding = FakeViewPadding(
+        bottom: navigationBarHeight * tester.view.devicePixelRatio,
+      );
+      addTearDown(tester.view.resetPadding);
+      final manyProjects =
+          List.generate(15, (index) => createProject('project$index'));
+      when(database.projectDAO).thenReturn(dao);
+      when(dao.getProjects()).thenAnswer((_) => Future.value(manyProjects));
+      when(imageService.getProjectPreview(filePath))
+          .thenReturn(Result.ok(testFile.readAsBytesSync()));
+
+      await tester.pumpWidget(sut);
+      await tester.pumpAndSettle();
+      final scrollView = find.byType(CustomScrollView);
+      await tester.scrollUntilVisible(find.text('project14'), 200);
+      await tester.drag(scrollView, const Offset(0, -2000));
+      await tester.pumpAndSettle();
+
+      final lastProject = find.ancestor(
+        of: find.text('project14'),
+        matching: find.byType(ProjectListTile),
+      );
+      expect(
+        tester.getBottomLeft(lastProject).dy,
+        lessThanOrEqualTo(
+            tester.getBottomLeft(scrollView).dy - navigationBarHeight),
+      );
+    },
+  );
+
+  testWidgets(
     'Should show a frame around the preview images in the project list',
     (tester) async {
       when(database.projectDAO).thenReturn(dao);
