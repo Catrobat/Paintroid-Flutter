@@ -19,6 +19,7 @@ class ShapesTool extends Tool {
   bool _isInteracting = false;
 
   static const double _kShapeVisualPadding = 15.0;
+  static const double _kMovingShapeOpacity = 0.5;
 
   ShapesTool({
     required super.commandFactory,
@@ -151,6 +152,9 @@ class ShapesTool extends Tool {
   @override
   void onUndo() => commandManager.undo();
 
+  bool get _isMoving =>
+      _isInteracting && boundingBox.currentAction == BoundingBoxAction.move;
+
   void drawShape(Canvas canvas, Paint paint) {
     final double strokeWidth = paint.strokeWidth;
     final double padding = _calculatePaddingAdjustedForStrokeWidth(strokeWidth);
@@ -206,12 +210,23 @@ class ShapesTool extends Tool {
         break;
     }
 
+    if (_isMoving) {
+      // A layer fades the shape as a whole. Its fill and outline overlap, so
+      // fading them separately would leave a darker edge.
+      canvas.saveLayer(
+        null,
+        Paint()
+          ..color = const Color(0xFF000000)
+              .withValues(alpha: _kMovingShapeOpacity),
+      );
+    }
     ShapeDrawingUtils.drawPathWithStyle(
       canvas: canvas,
       path: path,
       basePaint: paint,
       style: style,
     );
+    if (_isMoving) canvas.restore();
 
     canvas.restore();
   }
