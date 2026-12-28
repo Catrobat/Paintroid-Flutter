@@ -207,5 +207,28 @@
   "saveChanges": "Save changes?",
   "saveChangesContent": "Do you want to save your changes?",
   "yes": "YES",
-  "no": "NO"
+  "no": "NO",
+  "loadImageDialogText": "Where do you want to load the image from?",
+  "loadImageDialogPhotos": "Photos",
+  "loadImageDialogFiles": "Files",
+  "failedToOpenImage": "Failed to open image from file.",
+  "errorMessage": "Error: {error}",
+  "@errorMessage": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "projectNameAlreadyExists": "A project with the name \"{name}\" already exists.",
+  "@projectNameAlreadyExists": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "clipboardNothingToPaste": "Nothing to paste!",
+  "failedToDownloadSticker": "Failed to download sticker.",
+  "dialogDismissLoadImage": "Dismiss load image dialog box"
 }

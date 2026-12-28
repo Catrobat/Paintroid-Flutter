@@ -1345,6 +1345,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'NO'**
   String get no;
+
+  /// No description provided for @loadImageDialogText.
+  ///
+  /// In en, this message translates to:
+  /// **'Where do you want to load the image from?'**
+  String get loadImageDialogText;
+
+  /// No description provided for @loadImageDialogPhotos.
+  ///
+  /// In en, this message translates to:
+  /// **'Photos'**
+  String get loadImageDialogPhotos;
+
+  /// No description provided for @loadImageDialogFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Files'**
+  String get loadImageDialogFiles;
+
+  /// No description provided for @failedToOpenImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to open image from file.'**
+  String get failedToOpenImage;
+
+  /// No description provided for @errorMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Error: {error}'**
+  String errorMessage(String error);
+
+  /// No description provided for @projectNameAlreadyExists.
+  ///
+  /// In en, this message translates to:
+  /// **'A project with the name \"{name}\" already exists.'**
+  String projectNameAlreadyExists(String name);
+
+  /// No description provided for @clipboardNothingToPaste.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing to paste!'**
+  String get clipboardNothingToPaste;
+
+  /// No description provided for @failedToDownloadSticker.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to download sticker.'**
+  String get failedToDownloadSticker;
+
+  /// No description provided for @dialogDismissLoadImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Dismiss load image dialog box'**
+  String get dialogDismissLoadImage;
 }
 
 class _AppLocalizationsDelegate

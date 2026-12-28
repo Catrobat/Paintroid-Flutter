@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:paintroid/core/localization/app_localizations.dart';
 import 'package:paintroid/core/providers/object/io_handler.dart';
 import 'package:paintroid/core/providers/state/workspace_state_notifier.dart';
 import 'package:paintroid/ui/pages/workspace_page/components/bottom_bar/bottom_nav_bar.dart';
@@ -56,7 +57,9 @@ class _WorkspaceScreenState extends ConsumerState<WorkspacePage> {
         Navigator.pop(context);
       },
       child: Scaffold(
-        appBar: isFullscreen ? null : const TopAppBar(title: 'Pocket Paint'),
+        appBar: isFullscreen
+            ? null
+            : TopAppBar(title: AppLocalizations.of(context).pocketpaintAppName),
         backgroundColor: Colors.grey.shade400,
         resizeToAvoidBottomInset: true,
         body: Stack(

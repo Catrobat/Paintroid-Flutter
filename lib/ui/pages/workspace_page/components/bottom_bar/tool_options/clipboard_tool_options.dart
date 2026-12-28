@@ -60,7 +60,9 @@ class ClipboardToolOptions extends ConsumerWidget {
                       await clipboardOptionsNotifier.performPaste(paint);
                     }
                   : () {
-                      ToastUtils.showShortToast(message: 'Nothing to paste!');
+                      ToastUtils.showShortToast(
+                        message: localizations.clipboardNothingToPaste,
+                      );
                     },
             ),
           ],
