@@ -67,4 +67,21 @@ void main() {
     await tester.pumpAndSettle();
     expect(slider, findsNothing);
   });
+
+  testWidgets('[TEXT_TOOL]: outline button tells screen readers if it is on',
+      (WidgetTester tester) async {
+    UIInteraction.initialize(tester);
+    await tester.pumpWidget(sut);
+    await UIInteraction.createNewImage();
+    await UIInteraction.selectTool(ToolData.TEXT.name);
+
+    final button = find.bySemanticsLabel('Outline');
+    expect(tester.getSemantics(button),
+        isSemantics(isButton: true, hasToggledState: true, isToggled: false));
+
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(tester.getSemantics(button),
+        isSemantics(isButton: true, hasToggledState: true, isToggled: true));
+  });
 }

@@ -15,7 +15,6 @@ void paintCenteredText(
     final painter = TextPainter(
       text: TextSpan(text: text, style: style),
       textDirection: TextDirection.ltr,
-      textAlign: TextAlign.center,
     )..layout();
     painter.paint(canvas, Offset(-painter.width / 2, -painter.height / 2));
     painter.dispose();

@@ -44,24 +44,26 @@ class ToggleStyleButton extends StatelessWidget {
       child: InkWell(
         customBorder: const CircleBorder(),
         onTap: onTap,
-        child: SizedBox(
-          width: 32,
-          height: 32,
-          child: Center(
-            child: iconPath == null
-                ? Text(
-                    label,
-                    style: style,
-                  )
-                : Semantics(
-                    label: label,
-                    child: IconSvg(
+        child: Semantics(
+          button: true,
+          toggled: selected,
+          label: iconPath == null ? null : label,
+          child: SizedBox(
+            width: 32,
+            height: 32,
+            child: Center(
+              child: iconPath == null
+                  ? Text(
+                      label,
+                      style: style,
+                    )
+                  : IconSvg(
                       path: iconPath!,
                       width: 24,
                       height: 24,
                       color: style.color,
                     ),
-                  ),
+            ),
           ),
         ),
       ),

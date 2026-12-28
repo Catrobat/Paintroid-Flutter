@@ -42,6 +42,26 @@ void main() {
     verify(mockCanvas.restore()).called(1);
   });
 
+  test('keeps the lines of multiline text aligned to the left', () async {
+    // The test font draws every letter as a filled square of 40 pixels.
+    final command = TextCommand(
+      const Offset(100, 60),
+      'AAAA\nA',
+      const TextStyle(color: Colors.red),
+      40,
+      Paint(),
+      rotationAngle: 0,
+    );
+    final recorder = ui.PictureRecorder();
+    command.call(Canvas(recorder));
+    final image = await recorder.endRecording().toImage(200, 120);
+    final data = (await image.toByteData())!;
+    int alpha(int x, int y) => data.getUint8((y * 200 + x) * 4 + 3);
+    // The second line covers x = 20 to 60. Centered it would be 80 to 120.
+    expect(alpha(40, 80), 255);
+    expect(alpha(100, 80), 0);
+  });
+
   group('outline', () {
     const width = 200, height = 120;
 
