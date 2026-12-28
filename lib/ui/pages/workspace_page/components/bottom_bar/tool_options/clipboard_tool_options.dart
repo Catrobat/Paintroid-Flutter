@@ -14,7 +14,7 @@ class ClipboardToolOptions extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final localizations = AppLocalizations.of(context);
-    final clipboardOptionsState = ref.watch(clipboardToolOptionsStateProvider);
+    final hasCopiedContent = ref.watch(clipboardToolOptionsStateProvider);
     final clipboardOptionsNotifier =
         ref.read(clipboardToolOptionsStateProvider.notifier);
 
@@ -55,7 +55,7 @@ class ClipboardToolOptions extends ConsumerWidget {
               chipIcon: Icon(Icons.paste, color: shadowColor),
               hint: localizations.clipboardToolPaste,
               chipBackgroundColor: Colors.white,
-              onPressed: clipboardOptionsState.hasCopiedContent
+              onPressed: hasCopiedContent
                   ? () async {
                       await clipboardOptionsNotifier.performPaste(paint);
                     }

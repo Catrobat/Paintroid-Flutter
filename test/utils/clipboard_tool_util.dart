@@ -65,6 +65,6 @@ class ClipboardIntegrationTestUtils {
   static bool getHasCopiedContent(WidgetTester tester) {
     final container =
         ProviderScope.containerOf(tester.element(find.byType(App)));
-    return container.read(clipboardToolOptionsStateProvider).hasCopiedContent;
+    return container.read(clipboardToolOptionsStateProvider);
   }
 }
