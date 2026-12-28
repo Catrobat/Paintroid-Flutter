@@ -707,6 +707,15 @@ class MockCommandManager extends _i1.Mock implements _i6.CommandManager {
       );
 
   @override
+  void addCommand(_i3.Command? command) => super.noSuchMethod(
+        Invocation.method(
+          #addCommand,
+          [command],
+        ),
+        returnValueForMissingStub: null,
+      );
+
+  @override
   void setUndoStack(List<_i3.Command>? commands) => super.noSuchMethod(
         Invocation.method(
           #setUndoStack,

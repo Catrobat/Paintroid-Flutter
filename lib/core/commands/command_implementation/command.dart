@@ -10,6 +10,10 @@ import 'package:paintroid/core/commands/command_implementation/graphic/text_comm
 import 'package:paintroid/core/commands/command_implementation/graphic/shape/heart_shape_command.dart';
 import 'package:paintroid/core/commands/command_implementation/graphic/shape/star_shape_command.dart';
 import 'package:paintroid/core/commands/command_implementation/graphic/color_changed_command.dart';
+import 'package:paintroid/core/commands/command_implementation/transform/crop_command.dart';
+import 'package:paintroid/core/commands/command_implementation/transform/flip_command.dart';
+import 'package:paintroid/core/commands/command_implementation/transform/resize_command.dart';
+import 'package:paintroid/core/commands/command_implementation/transform/rotate_command.dart';
 import 'package:paintroid/core/json_serialization/versioning/serializer_version.dart';
 
 abstract class Command with EquatableMixin {
@@ -44,6 +48,14 @@ abstract class Command with EquatableMixin {
         return StarShapeCommand.fromJson(json);
       case SerializerType.COLOR_CHANGED_COMMAND:
         return ColorChangedCommand.fromJson(json);
+      case SerializerType.CROP_COMMAND:
+        return CropCommand.fromJson(json);
+      case SerializerType.RESIZE_COMMAND:
+        return ResizeCommand.fromJson(json);
+      case SerializerType.ROTATE_COMMAND:
+        return RotateCommand.fromJson(json);
+      case SerializerType.FLIP_COMMAND:
+        return FlipCommand.fromJson(json);
       default:
         return PathCommand.fromJson(json);
     }

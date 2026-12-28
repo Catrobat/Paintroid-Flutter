@@ -14,7 +14,13 @@ import 'package:paintroid/core/commands/command_implementation/graphic/shape/squ
 import 'package:paintroid/core/commands/command_implementation/graphic/shape/star_shape_command.dart';
 import 'package:paintroid/core/commands/command_implementation/graphic/spray_command.dart';
 import 'package:paintroid/core/commands/command_implementation/graphic/color_changed_command.dart';
+import 'package:paintroid/core/commands/command_implementation/transform/crop_command.dart';
+import 'package:paintroid/core/commands/command_implementation/transform/flip_command.dart';
+import 'package:paintroid/core/commands/command_implementation/transform/resize_command.dart';
+import 'package:paintroid/core/commands/command_implementation/transform/rotate_command.dart';
 import 'package:paintroid/core/commands/path_with_action_history.dart';
+import 'package:paintroid/core/enums/flip_direction.dart';
+import 'package:paintroid/core/enums/rotate_direction.dart';
 import 'package:paintroid/core/enums/shape_style.dart';
 
 class CommandFactory {
@@ -165,4 +171,22 @@ class CommandFactory {
         newColor: newColor,
         paint: paint,
       );
+
+  CropCommand createCropCommand(
+    int left,
+    int top,
+    int right,
+    int bottom,
+    int maxResolution,
+  ) =>
+      CropCommand(left, top, right, bottom, maxResolution);
+
+  ResizeCommand createResizeCommand(int newWidth, int newHeight) =>
+      ResizeCommand(newWidth, newHeight);
+
+  RotateCommand createRotateCommand(RotateDirection rotateDirection) =>
+      RotateCommand(rotateDirection);
+
+  FlipCommand createFlipCommand(FlipDirection flipDirection) =>
+      FlipCommand(flipDirection);
 }

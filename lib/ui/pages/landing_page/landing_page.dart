@@ -79,7 +79,12 @@ class _LandingPageState extends ConsumerState<LandingPage> {
         if (imageBytes != null && mounted) {
           _clearCanvas();
           final ui.Image image = await decodeImageFromList(imageBytes);
-          ref.read(canvasStateProvider.notifier).setBackgroundImage(image);
+          if (!mounted) return false;
+          final canvasStateNotifier = ref.read(canvasStateProvider.notifier);
+          canvasStateNotifier.setBackgroundImage(image);
+          await canvasStateNotifier.resetCanvasWithNewCommands([]);
+          if (!mounted) return false;
+          ref.read(IOHandler.provider).syncActiveTransformTool();
           return true;
         }
       } catch (e) {

@@ -1,0 +1,1 @@
+enum FlipDirection { flipHorizontal, flipVertical }

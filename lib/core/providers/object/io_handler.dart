@@ -19,8 +19,12 @@ import 'package:paintroid/core/providers/object/save_as_catrobat_image.dart';
 import 'package:paintroid/core/providers/object/save_as_raster_image.dart';
 import 'package:paintroid/core/providers/object/share_image.dart';
 import 'package:paintroid/core/providers/state/app_bar_provider.dart';
+import 'package:paintroid/core/providers/state/canvas_state_data.dart';
 import 'package:paintroid/core/providers/state/canvas_state_provider.dart';
+import 'package:paintroid/core/providers/state/toolbox_state_provider.dart';
+import 'package:paintroid/core/providers/state/transform_tool_options_state_provider.dart';
 import 'package:paintroid/core/providers/state/workspace_state_notifier.dart';
+import 'package:paintroid/core/tools/implementation/transform_tool.dart';
 import 'package:paintroid/core/utils/failure.dart';
 import 'package:paintroid/core/utils/load_image_failure.dart';
 import 'package:paintroid/core/utils/share_image_failure.dart';
@@ -189,15 +193,32 @@ class IOHandler {
     }
   }
 
+  void syncActiveTransformTool() {
+    final currentTool = ref.read(toolBoxStateProvider).currentTool;
+    if (currentTool is TransformTool) {
+      final canvasState = ref.read(canvasStateProvider);
+      if (canvasState.size.width > 0 && canvasState.size.height > 0) {
+        currentTool.resetToCanvas(
+          canvasState.size,
+          baseSize: canvasState.effectiveBaseSize,
+        );
+      }
+      ref
+          .read(transformToolOptionsStateProvider.notifier)
+          .setCenterMode(false);
+    }
+  }
+
   /// Returns [true] if a new image canvas was created successfully
   Future<bool> newImage(BuildContext context, State state) async {
     final shouldContinue = await handleUnsavedChanges(context, state);
     if (!shouldContinue) return false;
     ref.read(workspaceStateProvider.notifier).updateProject();
-    ref.read(canvasStateProvider.notifier)
-      ..clearBackgroundImageAndResetDimensions()
-      ..resetCanvasWithNewCommands([])
-      ..requestResetView();
+    final canvasStateNotifier = ref.read(canvasStateProvider.notifier);
+    canvasStateNotifier.clearBackgroundImageAndResetDimensions();
+    await canvasStateNotifier.resetCanvasWithNewCommands([]);
+    canvasStateNotifier.requestResetView();
+    syncActiveTransformTool();
     ref.read(appBarProvider).update();
     return true;
   }
@@ -216,9 +237,10 @@ class IOHandler {
     final result = await loadImage();
     return result.when(
       ok: (img) async {
-        ref.read(canvasStateProvider.notifier)
-          ..setBackgroundImage(img)
-          ..resetCanvasWithNewCommands([]);
+        final canvasStateNotifier = ref.read(canvasStateProvider.notifier);
+        canvasStateNotifier.setBackgroundImage(img);
+        await canvasStateNotifier.resetCanvasWithNewCommands([]);
+        syncActiveTransformTool();
         ref.read(workspaceStateProvider.notifier).updateProject();
         ref.read(workspaceStateProvider.notifier).markUnsavedChanges();
         return true;
@@ -244,13 +266,27 @@ class IOHandler {
             : canvasStateNotifier
                 .setBackgroundImage(imageFromFile.rasterImage!);
         if (imageFromFile.catrobatImage != null) {
-          final commands = imageFromFile.catrobatImage!.commands;
-          canvasStateNotifier.resetCanvasWithNewCommands(commands);
+          final loadedImage = imageFromFile.catrobatImage!;
+          final baseSize = loadedImage.baseWidth != null &&
+                  loadedImage.baseHeight != null
+              ? Size(
+                  loadedImage.baseWidth!.toDouble(),
+                  loadedImage.baseHeight!.toDouble(),
+                )
+              : Size(
+                  loadedImage.width.toDouble(),
+                  loadedImage.height.toDouble(),
+                );
+          await canvasStateNotifier.resetCanvasWithNewCommands(
+            loadedImage.commands,
+            baseSize: baseSize,
+          );
         } else {
-          canvasStateNotifier.resetCanvasWithNewCommands([]);
+          await canvasStateNotifier.resetCanvasWithNewCommands([]);
           ref.read(workspaceStateProvider.notifier).updateProject();
           ref.read(workspaceStateProvider.notifier).markUnsavedChanges();
         }
+        syncActiveTransformTool();
 
         return true;
       },
@@ -321,8 +357,10 @@ class IOHandler {
     final canvasState = ref.read(canvasStateProvider);
     final imgWidth = canvasState.size.width.toInt();
     final imgHeight = canvasState.size.height.toInt();
+    final baseSize = canvasState.effectiveBaseSize;
+    final hasCustomBaseSize = baseSize != canvasState.size;
     Uint8List? backgroundImageData;
-    final backgroundImage = canvasState.backgroundImage;
+    final backgroundImage = canvasState.effectiveBaseBackgroundImage;
     if (backgroundImage != null) {
       final result =
           await ref.read(IImageService.provider).exportAsPng(backgroundImage);
@@ -332,8 +370,14 @@ class IOHandler {
 
     final String backgroundImageAsString =
         backgroundImageData != null ? base64Encode(backgroundImageData) : '';
-    final catrobatImage =
-        CatrobatImage(commands, imgWidth, imgHeight, backgroundImageAsString);
+    final catrobatImage = CatrobatImage(
+      commands,
+      imgWidth,
+      imgHeight,
+      backgroundImageAsString,
+      baseWidth: hasCustomBaseSize ? baseSize.width.toInt() : null,
+      baseHeight: hasCustomBaseSize ? baseSize.height.toInt() : null,
+    );
     final saveAsCatrobatImage = ref.read(SaveAsCatrobatImage.provider);
     final result =
         await saveAsCatrobatImage(imageData, catrobatImage, isAProject);

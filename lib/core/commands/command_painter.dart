@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:paintroid/core/commands/command_manager/command_manager.dart';
 import 'package:paintroid/core/commands/command_manager/command_manager_provider.dart';
+import 'package:paintroid/core/commands/graphic_factory/graphic_factory.dart';
 import 'package:paintroid/core/enums/tool_types.dart';
 import 'package:paintroid/core/providers/state/canvas_state_provider.dart';
 import 'package:paintroid/core/providers/state/paint_provider.dart';
@@ -11,6 +12,7 @@ import 'package:paintroid/core/tools/implementation/import_tool.dart';
 import 'package:paintroid/core/tools/implementation/cursor_tool.dart';
 import 'package:paintroid/core/tools/implementation/shapes_tool.dart';
 import 'package:paintroid/core/tools/implementation/text_tool.dart';
+import 'package:paintroid/core/tools/implementation/transform_tool.dart';
 import 'package:paintroid/core/tools/implementation/brush_tool.dart';
 import 'package:paintroid/core/tools/line_tool/line_tool.dart';
 import 'package:paintroid/core/tools/tool.dart';
@@ -35,7 +37,8 @@ class CommandPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     if (currentTool.type != ToolType.SHAPES &&
         currentTool.type != ToolType.TEXT &&
-        currentTool.type != ToolType.CLIPBOARD) {
+        currentTool.type != ToolType.CLIPBOARD &&
+        currentTool.type != ToolType.TRANSFORM) {
       canvas.clipRect(Rect.fromLTWH(0, 0, size.width, size.height));
     }
 
@@ -73,6 +76,13 @@ class CommandPainter extends CustomPainter {
         break;
       case ToolType.IMPORT:
         (currentTool as ImportTool).paint(canvas, size);
+        break;
+      case ToolType.TRANSFORM:
+        (currentTool as TransformTool).paint(
+          canvas,
+          size,
+          GraphicFactory.boundingBoxRectPaint.color,
+        );
         break;
       case ToolType.TEXT:
         (currentTool as TextTool).drawGuides(canvas, ref.read(paintProvider));

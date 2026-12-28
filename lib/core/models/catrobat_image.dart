@@ -15,6 +15,10 @@ class CatrobatImage {
   final int version;
   final int width;
   final int height;
+  @JsonKey(includeIfNull: false)
+  final int? baseWidth;
+  @JsonKey(includeIfNull: false)
+  final int? baseHeight;
   final Iterable<Command> commands;
   final String backgroundImage;
 
@@ -25,6 +29,8 @@ class CatrobatImage {
     this.backgroundImage, {
     int? version,
     this.magicValue = 'CATROBAT',
+    this.baseWidth,
+    this.baseHeight,
   }) : version = version ??
             VersionStrategyManager.strategy.getCatrobatImageVersion();
 

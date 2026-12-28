@@ -16,6 +16,7 @@ import 'package:paintroid/core/tools/line_tool/vertex_stack.dart';
 import 'package:paintroid/core/tools/tool_data.dart';
 import 'package:paintroid/core/commands/command_implementation/graphic/spray_command.dart';
 import 'package:paintroid/core/commands/command_implementation/graphic/color_changed_command.dart';
+import 'package:paintroid/core/commands/command_implementation/transform/transform_command.dart';
 
 enum ActionType { UNDO, REDO }
 
@@ -30,6 +31,11 @@ class CommandManager {
   final VoidCallback? onUndo;
 
   void addGraphicCommand(GraphicCommand command) {
+    _redoStack.clear();
+    _undoStack.add(command);
+  }
+
+  void addCommand(Command command) {
     _redoStack.clear();
     _undoStack.add(command);
   }
@@ -147,6 +153,8 @@ class CommandManager {
       }
     } else if (command is ColorChangedCommand) {
       return ToolData.PIPETTE;
+    } else if (command is TransformCommand) {
+      return ToolData.TRANSFORM;
     } else {
       return ToolData.BRUSH;
     }

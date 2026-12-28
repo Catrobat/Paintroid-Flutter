@@ -9,6 +9,7 @@ import 'package:paintroid/ui/pages/workspace_page/components/bottom_bar/tool_opt
 import 'package:paintroid/ui/pages/workspace_page/components/bottom_bar/tool_options/stroke_tool_options.dart';
 import 'package:paintroid/ui/pages/workspace_page/components/bottom_bar/tool_options/text_tool_options.dart';
 import 'package:paintroid/ui/pages/workspace_page/components/bottom_bar/tool_options/tool_option.dart';
+import 'package:paintroid/ui/pages/workspace_page/components/bottom_bar/tool_options/transform_tool_options.dart';
 
 class ToolOptions extends ConsumerWidget {
   const ToolOptions({super.key});
@@ -39,6 +40,7 @@ class ToolOptions extends ConsumerWidget {
           ToolType.SPRAY => const SprayToolOptions(),
           ToolType.CLIPBOARD => const ClipboardToolOptions(),
           ToolType.TEXT => const TextToolOptions(),
+          ToolType.TRANSFORM => const TransformToolOptions(),
           _ => Container(),
         },
       ),

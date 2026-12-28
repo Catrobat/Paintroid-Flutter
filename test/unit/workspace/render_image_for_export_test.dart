@@ -174,6 +174,7 @@ void main() {
     late RenderImageForExport sut;
 
     setUp(() {
+      when(mockCommandManager.undoStack).thenReturn([]);
       container = ProviderContainer(overrides: [
         graphicFactoryProvider.overrideWith(MockGraphicsFactoryState.new),
         commandManagerProvider.overrideWith(MockCommandManagerState.new),
@@ -186,6 +187,7 @@ void main() {
       fakeGraphicFactoryCallCount = 0;
       await sut.call();
       verifyInOrder([
+        mockCommandManager.undoStack,
         mockCommandsCanvas.clipRect(testCanvasRect, doAntiAlias: false),
         mockCommandManager.executeAllCommands(mockCommandsCanvas),
         mockCombinedCanvas.drawImage(any, any, any),
@@ -202,6 +204,7 @@ void main() {
       await sut.call(keepTransparency: false);
 
       verifyInOrder([
+        mockCommandManager.undoStack,
         mockBackgroundCanvas.drawPaint(testPaint),
         mockCommandsCanvas.clipRect(testCanvasRect, doAntiAlias: false),
         mockCommandManager.executeAllCommands(mockCommandsCanvas),
@@ -224,6 +227,7 @@ void main() {
           .setBackgroundImage(testImage);
       await sut.call();
       verifyInOrder([
+        mockCommandManager.undoStack,
         mockBackgroundCanvas.drawImageRect(
             testImage, testImageRect, testImageRect, any),
         mockCommandsCanvas.clipRect(testImageRect, doAntiAlias: false),
@@ -242,12 +246,12 @@ void main() {
       final testImage = await createTestImage(
           width: testImageSize.width.toInt(),
           height: testImageSize.height.toInt());
-      when(mockCommandManager.undoStack.length).thenReturn(0);
       container
           .read(canvasStateProvider.notifier)
           .setBackgroundImage(testImage);
       await sut.call(keepTransparency: false);
       verifyInOrder([
+        mockCommandManager.undoStack,
         mockBackgroundCanvas.drawPaint(testPaint),
         mockBackgroundCanvas.drawImageRect(
             testImage, testImageRect, testImageRect, any),

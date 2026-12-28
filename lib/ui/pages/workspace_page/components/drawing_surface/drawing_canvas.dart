@@ -88,6 +88,7 @@ class _DrawingCanvasState extends ConsumerState<DrawingCanvas> {
   void _onInteractionUpdate(ScaleUpdateDetails details) {
     if (!_isZooming) {
       if (details.pointerCount == 1) {
+        if (!ref.read(toolBoxStateProvider).isDown) return;
         _focalPointNotifier.value = details.localFocalPoint;
         _toolBoxStateNotifier.didDrag(_globalToCanvas(details.focalPoint));
         ref.read(canvasPainterProvider.notifier).repaint();
@@ -101,12 +102,15 @@ class _DrawingCanvasState extends ConsumerState<DrawingCanvas> {
       return;
     }
     if (!_isZooming) {
+      if (!ref.read(toolBoxStateProvider).isDown) return;
       _toolBoxStateNotifier.didTapUp(_globalToCanvas(_lastPointerUpPosition));
       ref.read(canvasPainterProvider.notifier).repaint();
       final currentTool = ref.read(toolBoxStateProvider).currentTool;
       switch (currentTool.type) {
         case ToolType.LINE:
           _canvasStateNotifier.resetCanvasWithExistingCommands();
+          break;
+        case ToolType.TRANSFORM:
           break;
         default:
           _canvasStateNotifier.updateCachedImage();

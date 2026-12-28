@@ -15,6 +15,10 @@ class DummyVersionStrategy implements IVersionStrategy {
   final int deleteRegionCommandVersion;
   final int textCommandVersion;
   final int colorChangedCommandVersion;
+  final int cropCommandVersion;
+  final int resizeCommandVersion;
+  final int rotateCommandVersion;
+  final int flipCommandVersion;
 
   DummyVersionStrategy({
     this.pathCommandVersion = SerializerVersion.PATH_COMMAND_VERSION,
@@ -35,6 +39,10 @@ class DummyVersionStrategy implements IVersionStrategy {
     this.textCommandVersion = SerializerVersion.TEXT_COMMAND_VERSION,
     this.colorChangedCommandVersion =
         SerializerVersion.COLOR_CHANGED_COMMAND_VERSION,
+    this.cropCommandVersion = SerializerVersion.CROP_COMMAND_VERSION,
+    this.resizeCommandVersion = SerializerVersion.RESIZE_COMMAND_VERSION,
+    this.rotateCommandVersion = SerializerVersion.ROTATE_COMMAND_VERSION,
+    this.flipCommandVersion = SerializerVersion.FLIP_COMMAND_VERSION,
   });
 
   @override
@@ -75,4 +83,16 @@ class DummyVersionStrategy implements IVersionStrategy {
 
   @override
   int getColorChangedCommandVersion() => colorChangedCommandVersion;
+
+  @override
+  int getCropCommandVersion() => cropCommandVersion;
+
+  @override
+  int getResizeCommandVersion() => resizeCommandVersion;
+
+  @override
+  int getRotateCommandVersion() => rotateCommandVersion;
+
+  @override
+  int getFlipCommandVersion() => flipCommandVersion;
 }
