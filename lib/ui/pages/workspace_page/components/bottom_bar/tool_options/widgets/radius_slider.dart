@@ -6,7 +6,9 @@ import 'package:paintroid/core/tools/implementation/spray_tool.dart';
 import 'package:paintroid/ui/theme/theme.dart';
 
 class RadiusSlider extends ConsumerStatefulWidget {
-  const RadiusSlider({super.key});
+  final ValueChanged<double>? onChanged;
+
+  const RadiusSlider({super.key, this.onChanged});
 
   @override
   ConsumerState<RadiusSlider> createState() => _RadiusSliderState();
@@ -26,6 +28,7 @@ class _RadiusSliderState extends ConsumerState<RadiusSlider> {
     if (currentTool is SprayTool) {
       currentTool.updateSprayRadius(_radius);
     }
+    widget.onChanged?.call(_radius);
   }
 
   void _onChangedSlider(double newValue) {
@@ -37,6 +40,7 @@ class _RadiusSliderState extends ConsumerState<RadiusSlider> {
     if (currentTool is SprayTool) {
       currentTool.updateSprayRadius(_radius);
     }
+    widget.onChanged?.call(_radius);
   }
 
   @override
