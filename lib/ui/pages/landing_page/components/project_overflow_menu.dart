@@ -56,7 +56,16 @@ class _ProjectOverFlowMenuState extends ConsumerState<ProjectOverflowMenu> {
 
     return PopupMenuButton(
       color: PaintroidTheme.of(context).backgroundColor,
-      icon: const Icon(Icons.more_vert),
+      icon: Icon(
+        Icons.more_vert,
+        color: PaintroidTheme.of(context).onBackgroundColor,
+      ),
+      // Keeps the icon visible on top of any project preview.
+      style: IconButton.styleFrom(
+        backgroundColor: PaintroidTheme.of(
+          context,
+        ).backgroundColor.withValues(alpha: 0.7),
+      ),
       shape: RoundedRectangleBorder(
         side: const BorderSide(),
         borderRadius: BorderRadius.circular(20),
