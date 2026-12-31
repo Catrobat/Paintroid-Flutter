@@ -388,6 +388,27 @@ class UIInteraction {
         ProviderScope.containerOf(tester.element(find.byType(App)));
     final canvasStateNotifier = container.read(canvasStateProvider.notifier);
     await canvasStateNotifier.updateCachedImage();
+    return _getCachedPixelColor(x, y, radius: radius);
+  }
+
+  /// Reads the canvas as the app drew it. [getPixelColor] draws the last
+  /// command again first, which would hide a missing canvas update.
+  static Future<Color> getDrawnPixelColor(int x, int y,
+      {int radius = 0}) async {
+    final container =
+        ProviderScope.containerOf(tester.element(find.byType(App)));
+    for (var i = 0;
+        i < 50 && container.read(canvasStateProvider).isCachingCommand;
+        i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    return _getCachedPixelColor(x, y, radius: radius);
+  }
+
+  static Future<Color> _getCachedPixelColor(int x, int y,
+      {int radius = 0}) async {
+    final container =
+        ProviderScope.containerOf(tester.element(find.byType(App)));
     final cachedImage = container.read(canvasStateProvider).cachedImage;
 
     if (cachedImage == null) return Colors.transparent;
