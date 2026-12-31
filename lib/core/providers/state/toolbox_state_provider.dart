@@ -12,6 +12,7 @@ import 'package:paintroid/core/providers/object/tools/hand_tool_provider.dart';
 import 'package:paintroid/core/providers/object/tools/line_tool_provider.dart';
 import 'package:paintroid/core/providers/object/tools/pipette_tool_provider.dart';
 import 'package:paintroid/core/providers/object/tools/shapes_tool_provider.dart';
+import 'package:paintroid/core/providers/object/tools/smudge_tool_provider.dart';
 import 'package:paintroid/core/providers/object/tools/text_tool_provider.dart';
 import 'package:paintroid/core/providers/object/tools/watercolor_tool_provider.dart';
 import 'package:paintroid/core/providers/state/paint_provider.dart';
@@ -103,6 +104,9 @@ class ToolBoxStateProvider extends _$ToolBoxStateProvider {
         break;
       case ToolType.PIPETTE:
         state = state.copyWith(currentTool: ref.read(pipetteToolProvider));
+        break;
+      case ToolType.SMUDGE:
+        state = state.copyWith(currentTool: ref.read(smudgeToolProvider));
         break;
       default:
         state = state.copyWith(currentTool: ref.read(brushToolProvider));

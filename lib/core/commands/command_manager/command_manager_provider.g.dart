@@ -7,7 +7,7 @@ part of 'command_manager_provider.dart';
 // **************************************************************************
 
 String _$commandManagerProviderHash() =>
-    r'f40d2cb8d7d2c4c3804c6abab3f7f80b92937117';
+    r'72b7f189785b7c67896359597909288fb4f4e239';
 
 /// See also [CommandManagerProvider].
 @ProviderFor(CommandManagerProvider)

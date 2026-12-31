@@ -7,7 +7,7 @@ part of 'toolbox_state_provider.dart';
 // **************************************************************************
 
 String _$toolBoxStateProviderHash() =>
-    r'8f6bea9dc276719ae093d99fb30a0aa21c249217';
+    r'0ba79a5e8adf2d1470c438b17b0e613a56463b07';
 
 /// See also [ToolBoxStateProvider].
 @ProviderFor(ToolBoxStateProvider)

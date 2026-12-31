@@ -8,6 +8,7 @@ import 'package:paintroid/core/providers/object/device_service.dart';
 import 'package:paintroid/core/providers/state/canvas_state_provider.dart';
 import 'package:paintroid/core/providers/state/toolbox_state_provider.dart';
 import 'package:paintroid/core/providers/state/workspace_state_notifier.dart';
+import 'package:paintroid/core/tools/implementation/smudge_tool.dart';
 import 'package:paintroid/ui/pages/workspace_page/components/drawing_surface/canvas_painter.dart';
 import 'package:paintroid/ui/pages/workspace_page/components/drawing_surface/magnifier_glass.dart';
 
@@ -107,6 +108,11 @@ class _DrawingCanvasState extends ConsumerState<DrawingCanvas> {
       switch (currentTool.type) {
         case ToolType.LINE:
           _canvasStateNotifier.resetCanvasWithExistingCommands();
+          break;
+        case ToolType.SMUDGE:
+          if ((currentTool as SmudgeTool).consumeHasActiveStroke()) {
+            _canvasStateNotifier.updateCachedImage();
+          }
           break;
         default:
           _canvasStateNotifier.updateCachedImage();
