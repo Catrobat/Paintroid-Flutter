@@ -102,6 +102,7 @@ class CommandFactory {
     double rotationAngle, {
     double scaleX = 1.0,
     double scaleY = 1.0,
+    double? outlineWidth,
   }) =>
       TextCommand(
         point,
@@ -112,6 +113,7 @@ class CommandFactory {
         rotationAngle: rotationAngle,
         scaleX: scaleX,
         scaleY: scaleY,
+        outlineWidth: outlineWidth,
       );
 
   StarShapeCommand createStarShapeCommand(

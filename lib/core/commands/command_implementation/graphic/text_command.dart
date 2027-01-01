@@ -9,6 +9,7 @@ import 'package:paintroid/core/json_serialization/converter/offset_converter.dar
 import 'package:paintroid/core/json_serialization/converter/paint_converter.dart';
 import 'package:paintroid/core/json_serialization/versioning/serializer_version.dart';
 import 'package:paintroid/core/json_serialization/versioning/version_strategy.dart';
+import 'package:paintroid/core/utils/outlined_text.dart';
 
 part 'text_command.g.dart';
 
@@ -27,6 +28,9 @@ class TextCommand extends GraphicCommand with EquatableMixin {
   final double scaleX;
   final double scaleY;
 
+  /// Width of the outline, or null if the text has none.
+  final double? outlineWidth;
+
   TextCommand(
     this.point,
     this.text,
@@ -36,6 +40,7 @@ class TextCommand extends GraphicCommand with EquatableMixin {
     required this.rotationAngle,
     this.scaleX = 1.0,
     this.scaleY = 1.0,
+    this.outlineWidth,
     int? version,
     this.type = SerializerType.TEXT_COMMAND,
   }) : version =
@@ -43,19 +48,16 @@ class TextCommand extends GraphicCommand with EquatableMixin {
 
   @override
   void call(Canvas canvas) {
-    final textPainter = TextPainter(
-      text: TextSpan(text: text, style: style.copyWith(fontSize: fontSize)),
-      textDirection: TextDirection.ltr,
-    );
-
-    textPainter.layout(minWidth: 0, maxWidth: double.infinity);
-
     canvas.save();
     canvas.translate(point.dx, point.dy);
     canvas.rotate(rotationAngle);
     canvas.scale(scaleX, scaleY);
-    final textOffset = Offset(-textPainter.width / 2, -textPainter.height / 2);
-    textPainter.paint(canvas, textOffset);
+    paintCenteredText(
+      canvas,
+      text,
+      style.copyWith(fontSize: fontSize),
+      outlineWidth: outlineWidth,
+    );
     canvas.restore();
   }
 
@@ -68,6 +70,7 @@ class TextCommand extends GraphicCommand with EquatableMixin {
         rotationAngle,
         scaleX,
         scaleY,
+        outlineWidth,
         version,
         type,
         paint,

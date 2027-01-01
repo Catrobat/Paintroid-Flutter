@@ -466,6 +466,7 @@ class LegacyModelTransformer {
           rotationAngle: mapAngle(cmd.rotationAngle),
           scaleX: cmd.scaleX,
           scaleY: cmd.scaleY,
+          outlineWidth: cmd.outlineWidth,
           version: cmd.version,
         );
       } else if (cmd is ClipboardCommand) {

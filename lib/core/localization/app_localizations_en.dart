@@ -348,6 +348,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get textToolDialogBoldShortcut => 'B';
 
   @override
+  String get textToolDialogOutline => 'Outline';
+
+  @override
   String get textToolDialogInputHint => 'Tap here to write';
 
   @override

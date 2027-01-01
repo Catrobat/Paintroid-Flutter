@@ -16,6 +16,7 @@ TextCommand _$TextCommandFromJson(Map<String, dynamic> json) => TextCommand(
       rotationAngle: (json['rotationAngle'] as num).toDouble(),
       scaleX: (json['scaleX'] as num?)?.toDouble() ?? 1.0,
       scaleY: (json['scaleY'] as num?)?.toDouble() ?? 1.0,
+      outlineWidth: (json['outlineWidth'] as num?)?.toDouble(),
       version: (json['version'] as num?)?.toInt(),
       type: json['type'] as String? ?? SerializerType.TEXT_COMMAND,
     );
@@ -32,4 +33,5 @@ Map<String, dynamic> _$TextCommandToJson(TextCommand instance) =>
       'fontSize': instance.fontSize,
       'scaleX': instance.scaleX,
       'scaleY': instance.scaleY,
+      'outlineWidth': instance.outlineWidth,
     };

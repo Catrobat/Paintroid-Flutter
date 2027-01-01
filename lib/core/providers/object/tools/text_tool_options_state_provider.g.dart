@@ -7,7 +7,7 @@ part of 'text_tool_options_state_provider.dart';
 // **************************************************************************
 
 String _$textToolOptionsStateProviderHash() =>
-    r'a833418e936cc487c39a8f0299d04ad789398fb4';
+    r'bb7ca753526a233ccea621832dda7fdccf985ec8';
 
 /// See also [TextToolOptionsStateProvider].
 @ProviderFor(TextToolOptionsStateProvider)

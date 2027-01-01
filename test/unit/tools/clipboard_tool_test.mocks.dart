@@ -904,6 +904,7 @@ class MockCommandFactory extends _i1.Mock implements _i25.CommandFactory {
     double? rotationAngle, {
     double? scaleX = 1.0,
     double? scaleY = 1.0,
+    double? outlineWidth,
   }) =>
       (super.noSuchMethod(
         Invocation.method(
@@ -919,6 +920,7 @@ class MockCommandFactory extends _i1.Mock implements _i25.CommandFactory {
           {
             #scaleX: scaleX,
             #scaleY: scaleY,
+            #outlineWidth: outlineWidth,
           },
         ),
         returnValue: _FakeTextCommand_10(
@@ -936,6 +938,7 @@ class MockCommandFactory extends _i1.Mock implements _i25.CommandFactory {
             {
               #scaleX: scaleX,
               #scaleY: scaleY,
+              #outlineWidth: outlineWidth,
             },
           ),
         ),

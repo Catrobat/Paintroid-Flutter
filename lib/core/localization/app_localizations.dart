@@ -740,6 +740,12 @@ abstract class AppLocalizations {
   /// **'B'**
   String get textToolDialogBoldShortcut;
 
+  /// No description provided for @textToolDialogOutline.
+  ///
+  /// In en, this message translates to:
+  /// **'Outline'**
+  String get textToolDialogOutline;
+
   /// No description provided for @textToolDialogInputHint.
   ///
   /// In en, this message translates to:

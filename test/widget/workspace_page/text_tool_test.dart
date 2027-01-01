@@ -42,4 +42,46 @@ void main() {
 
     expect(WidgetFinder.checkMark, findsNothing);
   });
+
+  testWidgets('[TEXT_TOOL]: thickness slider is only shown while outline is on',
+      (WidgetTester tester) async {
+    UIInteraction.initialize(tester);
+    await tester.pumpWidget(sut);
+    await UIInteraction.createNewImage();
+    await UIInteraction.selectTool(ToolData.TEXT.name);
+
+    final button = find.byKey(const Key('text_tool_outline'));
+    final slider = find.byKey(const Key('text_tool_outline_thickness'));
+    expect(slider, findsNothing);
+
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(slider, findsOneWidget);
+    expect(find.text('0%'), findsOneWidget);
+
+    await tester.tap(slider);
+    await tester.pumpAndSettle();
+    expect(find.text('50%'), findsOneWidget);
+
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(slider, findsNothing);
+  });
+
+  testWidgets('[TEXT_TOOL]: outline button tells screen readers if it is on',
+      (WidgetTester tester) async {
+    UIInteraction.initialize(tester);
+    await tester.pumpWidget(sut);
+    await UIInteraction.createNewImage();
+    await UIInteraction.selectTool(ToolData.TEXT.name);
+
+    final button = find.bySemanticsLabel('Outline');
+    expect(tester.getSemantics(button),
+        isSemantics(isButton: true, hasToggledState: true, isToggled: false));
+
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(tester.getSemantics(button),
+        isSemantics(isButton: true, hasToggledState: true, isToggled: true));
+  });
 }

@@ -203,6 +203,54 @@ void main() {
     textTool.updateOptions(newOptions);
     expect(notifiedFontSize, isNotNull);
   });
+
+  group('outline', () {
+    double? outlineWidthOnCheckmark(TextToolOptionsStateData options) {
+      when(mockCommandFactory.createTextCommand(any, any, any, any, any, any,
+              scaleX: anyNamed('scaleX'),
+              scaleY: anyNamed('scaleY'),
+              outlineWidth: anyNamed('outlineWidth')))
+          .thenReturn(MockTextCommand());
+      textTool.options = options;
+      textTool.onCheckmark(paint);
+      return verify(mockCommandFactory.createTextCommand(
+              any, any, any, any, any, any,
+              scaleX: anyNamed('scaleX'),
+              scaleY: anyNamed('scaleY'),
+              outlineWidth: captureAnyNamed('outlineWidth')))
+          .captured
+          .single as double?;
+    }
+
+    test('is not drawn when it is turned off', () {
+      expect(outlineWidthOnCheckmark(options.copyWith(outlineThickness: 50)),
+          isNull);
+    });
+
+    test('is one pixel wide at 0 percent', () {
+      expect(outlineWidthOnCheckmark(options.copyWith(isOutlined: true)), 1);
+    });
+
+    test('gets wider with the thickness, more so for bold text', () {
+      final outlined = options.copyWith(isOutlined: true);
+      final at40 =
+          outlineWidthOnCheckmark(outlined.copyWith(outlineThickness: 40))!;
+      final at80 =
+          outlineWidthOnCheckmark(outlined.copyWith(outlineThickness: 80))!;
+      final at80Bold = outlineWidthOnCheckmark(
+          outlined.copyWith(outlineThickness: 80, isBold: true))!;
+      expect(at40, greaterThan(1));
+      expect(at80, greaterThan(at40));
+      expect(at80Bold, greaterThan(at80));
+    });
+
+    test('at 100 percent the text is filled', () {
+      expect(
+          outlineWidthOnCheckmark(
+              options.copyWith(isOutlined: true, outlineThickness: 100)),
+          isNull);
+    });
+  });
 }
 
 class MockTextToolOptionsStateNotifier extends Mock
