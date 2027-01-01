@@ -35,6 +35,10 @@ class ProjectListTile extends StatelessWidget {
           imageService: imageService,
           width: 80,
           color: PaintroidTheme.of(context).onSurfaceColor,
+          border: Border.all(
+            color: PaintroidTheme.of(context).outlineColor,
+            width: 2,
+          ),
         ),
         dense: false,
         title: Text(

@@ -22,6 +22,7 @@ import 'package:paintroid/core/providers/object/device_service.dart';
 import 'package:paintroid/core/providers/object/file_service.dart';
 import 'package:paintroid/core/providers/object/image_service.dart';
 import 'package:paintroid/core/providers/state/canvas_state_provider.dart';
+import 'package:paintroid/ui/pages/landing_page/components/image_preview.dart';
 import 'package:paintroid/ui/pages/landing_page/components/main_overflow_menu.dart';
 import 'package:paintroid/ui/pages/landing_page/components/project_list_tile.dart';
 import 'package:paintroid/ui/pages/landing_page/components/project_overflow_menu.dart';
@@ -196,7 +197,7 @@ void main() {
         findsOneWidget,
       );
       expect(
-        find.widgetWithIcon(FloatingActionButton, Icons.file_download),
+        find.widgetWithIcon(FloatingActionButton, Icons.folder_open),
         findsOneWidget,
       );
     },
@@ -376,6 +377,91 @@ void main() {
           findsNWidgets(4));
       for (int i = 1; i < 5; i++) {
         expect(find.text(projects[i].name), findsOneWidget);
+      }
+    },
+  );
+
+  testWidgets(
+    'Should scroll the preview and the projects together',
+    (tester) async {
+      final manyProjects =
+          List.generate(15, (index) => createProject('project$index'));
+      when(database.projectDAO).thenReturn(dao);
+      when(dao.getProjects()).thenAnswer((_) => Future.value(manyProjects));
+      when(imageService.getProjectPreview(filePath))
+          .thenReturn(Result.ok(testFile.readAsBytesSync()));
+
+      await tester.pumpWidget(sut);
+      await initializeAppAndLocalizations(tester);
+      await tester.pumpAndSettle();
+      final editIcon = find.byKey(const Key('myEditIcon'));
+      expect(editIcon.hitTestable(), findsOneWidget);
+
+      await tester.scrollUntilVisible(find.text('project14'), 200);
+      await tester.pumpAndSettle();
+
+      expect(find.text('project14').hitTestable(), findsOneWidget);
+      expect(editIcon.hitTestable(), findsNothing);
+      expect(find.text(localizations.myProjects).hitTestable(), findsNothing);
+
+      await tester.scrollUntilVisible(editIcon, -200);
+      await tester.pumpAndSettle();
+      expect(editIcon.hitTestable(), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Should keep the last project above the system navigation bar',
+    (tester) async {
+      const navigationBarHeight = 48.0;
+      tester.view.padding = FakeViewPadding(
+        bottom: navigationBarHeight * tester.view.devicePixelRatio,
+      );
+      addTearDown(tester.view.resetPadding);
+      final manyProjects =
+          List.generate(15, (index) => createProject('project$index'));
+      when(database.projectDAO).thenReturn(dao);
+      when(dao.getProjects()).thenAnswer((_) => Future.value(manyProjects));
+      when(imageService.getProjectPreview(filePath))
+          .thenReturn(Result.ok(testFile.readAsBytesSync()));
+
+      await tester.pumpWidget(sut);
+      await tester.pumpAndSettle();
+      final scrollView = find.byType(CustomScrollView);
+      await tester.scrollUntilVisible(find.text('project14'), 200);
+      await tester.drag(scrollView, const Offset(0, -2000));
+      await tester.pumpAndSettle();
+
+      final lastProject = find.ancestor(
+        of: find.text('project14'),
+        matching: find.byType(ProjectListTile),
+      );
+      expect(
+        tester.getBottomLeft(lastProject).dy,
+        lessThanOrEqualTo(
+            tester.getBottomLeft(scrollView).dy - navigationBarHeight),
+      );
+    },
+  );
+
+  testWidgets(
+    'Should show a frame around the preview images in the project list',
+    (tester) async {
+      when(database.projectDAO).thenReturn(dao);
+      when(dao.getProjects()).thenAnswer((_) => Future.value(projects));
+      when(imageService.getProjectPreview(filePath))
+          .thenReturn(Result.ok(testFile.readAsBytesSync()));
+
+      await tester.pumpWidget(sut);
+      await tester.pumpAndSettle();
+
+      final previews = tester.widgetList<ImagePreview>(find.descendant(
+        of: find.byType(ProjectListTile),
+        matching: find.byType(ImagePreview),
+      ));
+      expect(previews, isNotEmpty);
+      for (final preview in previews) {
+        expect(preview.border, isNotNull);
       }
     },
   );
