@@ -18,6 +18,8 @@ final _privateConstructorUsedError = UnsupportedError(
 mixin _$CanvasStateData {
   ui.Image? get backgroundImage => throw _privateConstructorUsedError;
   ui.Image? get cachedImage => throw _privateConstructorUsedError;
+  ui.Image? get baseBackgroundImage => throw _privateConstructorUsedError;
+  ui.Size? get baseSize => throw _privateConstructorUsedError;
   ui.Size get size => throw _privateConstructorUsedError;
   CommandManager get commandManager => throw _privateConstructorUsedError;
   GraphicFactory get graphicFactory => throw _privateConstructorUsedError;
@@ -38,6 +40,8 @@ abstract class $CanvasStateDataCopyWith<$Res> {
   $Res call(
       {ui.Image? backgroundImage,
       ui.Image? cachedImage,
+      ui.Image? baseBackgroundImage,
+      ui.Size? baseSize,
       ui.Size size,
       CommandManager commandManager,
       GraphicFactory graphicFactory,
@@ -60,6 +64,8 @@ class _$CanvasStateDataCopyWithImpl<$Res, $Val extends CanvasStateData>
   $Res call({
     Object? backgroundImage = freezed,
     Object? cachedImage = freezed,
+    Object? baseBackgroundImage = freezed,
+    Object? baseSize = freezed,
     Object? size = null,
     Object? commandManager = null,
     Object? graphicFactory = null,
@@ -75,6 +81,14 @@ class _$CanvasStateDataCopyWithImpl<$Res, $Val extends CanvasStateData>
           ? _value.cachedImage
           : cachedImage // ignore: cast_nullable_to_non_nullable
               as ui.Image?,
+      baseBackgroundImage: freezed == baseBackgroundImage
+          ? _value.baseBackgroundImage
+          : baseBackgroundImage // ignore: cast_nullable_to_non_nullable
+              as ui.Image?,
+      baseSize: freezed == baseSize
+          ? _value.baseSize
+          : baseSize // ignore: cast_nullable_to_non_nullable
+              as ui.Size?,
       size: null == size
           ? _value.size
           : size // ignore: cast_nullable_to_non_nullable
@@ -110,6 +124,8 @@ abstract class _$$CanvasStateDataImplCopyWith<$Res>
   $Res call(
       {ui.Image? backgroundImage,
       ui.Image? cachedImage,
+      ui.Image? baseBackgroundImage,
+      ui.Size? baseSize,
       ui.Size size,
       CommandManager commandManager,
       GraphicFactory graphicFactory,
@@ -130,6 +146,8 @@ class __$$CanvasStateDataImplCopyWithImpl<$Res>
   $Res call({
     Object? backgroundImage = freezed,
     Object? cachedImage = freezed,
+    Object? baseBackgroundImage = freezed,
+    Object? baseSize = freezed,
     Object? size = null,
     Object? commandManager = null,
     Object? graphicFactory = null,
@@ -145,6 +163,14 @@ class __$$CanvasStateDataImplCopyWithImpl<$Res>
           ? _value.cachedImage
           : cachedImage // ignore: cast_nullable_to_non_nullable
               as ui.Image?,
+      baseBackgroundImage: freezed == baseBackgroundImage
+          ? _value.baseBackgroundImage
+          : baseBackgroundImage // ignore: cast_nullable_to_non_nullable
+              as ui.Image?,
+      baseSize: freezed == baseSize
+          ? _value.baseSize
+          : baseSize // ignore: cast_nullable_to_non_nullable
+              as ui.Size?,
       size: null == size
           ? _value.size
           : size // ignore: cast_nullable_to_non_nullable
@@ -175,6 +201,8 @@ class _$CanvasStateDataImpl implements _CanvasStateData {
   const _$CanvasStateDataImpl(
       {this.backgroundImage,
       this.cachedImage,
+      this.baseBackgroundImage,
+      this.baseSize,
       required this.size,
       required this.commandManager,
       required this.graphicFactory,
@@ -185,6 +213,10 @@ class _$CanvasStateDataImpl implements _CanvasStateData {
   final ui.Image? backgroundImage;
   @override
   final ui.Image? cachedImage;
+  @override
+  final ui.Image? baseBackgroundImage;
+  @override
+  final ui.Size? baseSize;
   @override
   final ui.Size size;
   @override
@@ -200,7 +232,7 @@ class _$CanvasStateDataImpl implements _CanvasStateData {
 
   @override
   String toString() {
-    return 'CanvasStateData(backgroundImage: $backgroundImage, cachedImage: $cachedImage, size: $size, commandManager: $commandManager, graphicFactory: $graphicFactory, isCachingCommand: $isCachingCommand, resetViewSignal: $resetViewSignal)';
+    return 'CanvasStateData(backgroundImage: $backgroundImage, cachedImage: $cachedImage, baseBackgroundImage: $baseBackgroundImage, baseSize: $baseSize, size: $size, commandManager: $commandManager, graphicFactory: $graphicFactory, isCachingCommand: $isCachingCommand, resetViewSignal: $resetViewSignal)';
   }
 
   @override
@@ -212,6 +244,10 @@ class _$CanvasStateDataImpl implements _CanvasStateData {
                 other.backgroundImage == backgroundImage) &&
             (identical(other.cachedImage, cachedImage) ||
                 other.cachedImage == cachedImage) &&
+            (identical(other.baseBackgroundImage, baseBackgroundImage) ||
+                other.baseBackgroundImage == baseBackgroundImage) &&
+            (identical(other.baseSize, baseSize) ||
+                other.baseSize == baseSize) &&
             (identical(other.size, size) || other.size == size) &&
             (identical(other.commandManager, commandManager) ||
                 other.commandManager == commandManager) &&
@@ -224,8 +260,17 @@ class _$CanvasStateDataImpl implements _CanvasStateData {
   }
 
   @override
-  int get hashCode => Object.hash(runtimeType, backgroundImage, cachedImage,
-      size, commandManager, graphicFactory, isCachingCommand, resetViewSignal);
+  int get hashCode => Object.hash(
+      runtimeType,
+      backgroundImage,
+      cachedImage,
+      baseBackgroundImage,
+      baseSize,
+      size,
+      commandManager,
+      graphicFactory,
+      isCachingCommand,
+      resetViewSignal);
 
   @JsonKey(ignore: true)
   @override
@@ -239,6 +284,8 @@ abstract class _CanvasStateData implements CanvasStateData {
   const factory _CanvasStateData(
       {final ui.Image? backgroundImage,
       final ui.Image? cachedImage,
+      final ui.Image? baseBackgroundImage,
+      final ui.Size? baseSize,
       required final ui.Size size,
       required final CommandManager commandManager,
       required final GraphicFactory graphicFactory,
@@ -249,6 +296,10 @@ abstract class _CanvasStateData implements CanvasStateData {
   ui.Image? get backgroundImage;
   @override
   ui.Image? get cachedImage;
+  @override
+  ui.Image? get baseBackgroundImage;
+  @override
+  ui.Size? get baseSize;
   @override
   ui.Size get size;
   @override

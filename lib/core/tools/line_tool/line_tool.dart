@@ -11,6 +11,26 @@ import 'package:paintroid/core/tools/line_tool/vertex.dart';
 import 'package:paintroid/core/tools/line_tool/vertex_stack.dart';
 import 'package:paintroid/core/tools/tool.dart';
 
+class LineToolStateSnapshot {
+  final List<Vertex> vertices;
+  final int? movingIndex;
+  final int? predecessorIndex;
+  final int? successorIndex;
+  final LineCommand? ingoingGhostPathCommand;
+  final LineCommand? outgoingGhostPathCommand;
+  final bool addNewPath;
+
+  const LineToolStateSnapshot({
+    required this.vertices,
+    required this.movingIndex,
+    required this.predecessorIndex,
+    required this.successorIndex,
+    required this.ingoingGhostPathCommand,
+    required this.outgoingGhostPathCommand,
+    required this.addNewPath,
+  });
+}
+
 class LineTool extends Tool with EquatableMixin {
   LineTool({
     required super.commandFactory,
@@ -35,6 +55,100 @@ class LineTool extends Tool with EquatableMixin {
   LineCommand? outgoingGhostPathCommand;
 
   bool addNewPath = false;
+
+  int? _indexOfVertex(List<Vertex> vertices, Vertex? target) {
+    if (target == null) return null;
+    for (var i = 0; i < vertices.length; i++) {
+      if (identical(vertices[i], target)) return i;
+    }
+    return null;
+  }
+
+  LineToolStateSnapshot captureState() {
+    final currentVertices = vertexStack.toList(growable: false);
+    final clonedVertices = [
+      for (final vertex in currentVertices)
+        Vertex(
+          vertexCenter: vertex.vertexCenter,
+          outgoingPathCommand: vertex.outgoingPathCommand,
+          ingoingPathCommand: vertex.ingoingPathCommand,
+        ),
+    ];
+    return LineToolStateSnapshot(
+      vertices: clonedVertices,
+      movingIndex: _indexOfVertex(currentVertices, movingVertex),
+      predecessorIndex: _indexOfVertex(currentVertices, predecessorVertex),
+      successorIndex: _indexOfVertex(currentVertices, successorVertex),
+      ingoingGhostPathCommand: ingoingGhostPathCommand,
+      outgoingGhostPathCommand: outgoingGhostPathCommand,
+      addNewPath: addNewPath,
+    );
+  }
+
+  bool matchesState(
+    LineToolStateSnapshot snapshot, {
+    bool ignoreAddNewPath = false,
+  }) {
+    final currentVertices = vertexStack.toList(growable: false);
+    if (currentVertices.length != snapshot.vertices.length) return false;
+    for (var i = 0; i < currentVertices.length; i++) {
+      final current = currentVertices[i];
+      final expected = snapshot.vertices[i];
+      if (current.vertexCenter != expected.vertexCenter ||
+          !identical(
+            current.ingoingPathCommand,
+            expected.ingoingPathCommand,
+          ) ||
+          !identical(
+            current.outgoingPathCommand,
+            expected.outgoingPathCommand,
+          )) {
+        return false;
+      }
+    }
+    return _indexOfVertex(currentVertices, movingVertex) ==
+            snapshot.movingIndex &&
+        _indexOfVertex(currentVertices, predecessorVertex) ==
+            snapshot.predecessorIndex &&
+        _indexOfVertex(currentVertices, successorVertex) ==
+            snapshot.successorIndex &&
+        identical(ingoingGhostPathCommand, snapshot.ingoingGhostPathCommand) &&
+        identical(
+          outgoingGhostPathCommand,
+          snapshot.outgoingGhostPathCommand,
+        ) &&
+        (ignoreAddNewPath || addNewPath == snapshot.addNewPath);
+  }
+
+  void restoreState(
+    LineToolStateSnapshot snapshot, {
+    bool? addNewPathOverride,
+  }) {
+    final restoredVertices = [
+      for (final vertex in snapshot.vertices)
+        Vertex(
+          vertexCenter: vertex.vertexCenter,
+          outgoingPathCommand: vertex.outgoingPathCommand,
+          ingoingPathCommand: vertex.ingoingPathCommand,
+        ),
+    ];
+    vertexStack.clear();
+    for (final vertex in restoredVertices) {
+      vertexStack.add(vertex);
+    }
+    movingVertex = snapshot.movingIndex != null
+        ? restoredVertices[snapshot.movingIndex!]
+        : null;
+    predecessorVertex = snapshot.predecessorIndex != null
+        ? restoredVertices[snapshot.predecessorIndex!]
+        : null;
+    successorVertex = snapshot.successorIndex != null
+        ? restoredVertices[snapshot.successorIndex!]
+        : null;
+    ingoingGhostPathCommand = snapshot.ingoingGhostPathCommand;
+    outgoingGhostPathCommand = snapshot.outgoingGhostPathCommand;
+    addNewPath = addNewPathOverride ?? snapshot.addNewPath;
+  }
 
   @override
   List<Object?> get props => [commandManager, commandFactory, graphicFactory];

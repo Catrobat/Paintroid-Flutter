@@ -3,15 +3,15 @@
 // Do not manually edit this file.
 
 // ignore_for_file: no_leading_underscores_for_library_prefixes
-import 'dart:async' as _i27;
-import 'dart:typed_data' as _i25;
-import 'dart:ui' as _i17;
+import 'dart:async' as _i33;
+import 'dart:typed_data' as _i29;
+import 'dart:ui' as _i21;
 
-import 'package:flutter/material.dart' as _i18;
+import 'package:flutter/material.dart' as _i22;
 import 'package:mockito/mockito.dart' as _i1;
-import 'package:mockito/src/dummies.dart' as _i26;
+import 'package:mockito/src/dummies.dart' as _i32;
 import 'package:paintroid/core/commands/command_factory/command_factory.dart'
-    as _i23;
+    as _i27;
 import 'package:paintroid/core/commands/command_implementation/command.dart'
     as _i2;
 import 'package:paintroid/core/commands/command_implementation/graphic/clipboard_command.dart'
@@ -21,7 +21,7 @@ import 'package:paintroid/core/commands/command_implementation/graphic/color_cha
 import 'package:paintroid/core/commands/command_implementation/graphic/delete_region_command.dart'
     as _i14;
 import 'package:paintroid/core/commands/command_implementation/graphic/graphic_command.dart'
-    as _i21;
+    as _i25;
 import 'package:paintroid/core/commands/command_implementation/graphic/import_command.dart'
     as _i9;
 import 'package:paintroid/core/commands/command_implementation/graphic/line_command.dart'
@@ -40,18 +40,28 @@ import 'package:paintroid/core/commands/command_implementation/graphic/spray_com
     as _i13;
 import 'package:paintroid/core/commands/command_implementation/graphic/text_command.dart'
     as _i10;
+import 'package:paintroid/core/commands/command_implementation/transform/crop_command.dart'
+    as _i16;
+import 'package:paintroid/core/commands/command_implementation/transform/flip_command.dart'
+    as _i19;
+import 'package:paintroid/core/commands/command_implementation/transform/resize_command.dart'
+    as _i17;
+import 'package:paintroid/core/commands/command_implementation/transform/rotate_command.dart'
+    as _i18;
 import 'package:paintroid/core/commands/command_manager/command_manager.dart'
-    as _i20;
+    as _i24;
 import 'package:paintroid/core/commands/graphic_factory/graphic_factory.dart'
-    as _i28;
-import 'package:paintroid/core/commands/path_with_action_history.dart' as _i19;
-import 'package:paintroid/core/enums/bounding_box_action.dart' as _i30;
-import 'package:paintroid/core/enums/bounding_box_resize_action.dart' as _i31;
-import 'package:paintroid/core/enums/shape_style.dart' as _i24;
-import 'package:paintroid/core/tools/bounding_box.dart' as _i29;
-import 'package:paintroid/core/tools/line_tool/vertex_stack.dart' as _i22;
+    as _i34;
+import 'package:paintroid/core/commands/path_with_action_history.dart' as _i23;
+import 'package:paintroid/core/enums/bounding_box_action.dart' as _i36;
+import 'package:paintroid/core/enums/bounding_box_resize_action.dart' as _i37;
+import 'package:paintroid/core/enums/flip_direction.dart' as _i31;
+import 'package:paintroid/core/enums/rotate_direction.dart' as _i30;
+import 'package:paintroid/core/enums/shape_style.dart' as _i28;
+import 'package:paintroid/core/tools/bounding_box.dart' as _i35;
+import 'package:paintroid/core/tools/line_tool/vertex_stack.dart' as _i26;
 import 'package:paintroid/core/tools/tool_data.dart' as _i3;
-import 'package:riverpod/src/internals.dart' as _i16;
+import 'package:riverpod/src/internals.dart' as _i20;
 
 // ignore_for_file: type=lint
 // ignore_for_file: avoid_redundant_argument_values
@@ -213,9 +223,8 @@ class _FakeColorChangedCommand_13 extends _i1.SmartFake
         );
 }
 
-class _FakeProviderContainer_14 extends _i1.SmartFake
-    implements _i16.ProviderContainer {
-  _FakeProviderContainer_14(
+class _FakeCropCommand_14 extends _i1.SmartFake implements _i16.CropCommand {
+  _FakeCropCommand_14(
     Object parent,
     Invocation parentInvocation,
   ) : super(
@@ -224,9 +233,9 @@ class _FakeProviderContainer_14 extends _i1.SmartFake
         );
 }
 
-class _FakeKeepAliveLink_15 extends _i1.SmartFake
-    implements _i16.KeepAliveLink {
-  _FakeKeepAliveLink_15(
+class _FakeResizeCommand_15 extends _i1.SmartFake
+    implements _i17.ResizeCommand {
+  _FakeResizeCommand_15(
     Object parent,
     Invocation parentInvocation,
   ) : super(
@@ -235,9 +244,9 @@ class _FakeKeepAliveLink_15 extends _i1.SmartFake
         );
 }
 
-class _FakeProviderSubscription_16<State1> extends _i1.SmartFake
-    implements _i16.ProviderSubscription<State1> {
-  _FakeProviderSubscription_16(
+class _FakeRotateCommand_16 extends _i1.SmartFake
+    implements _i18.RotateCommand {
+  _FakeRotateCommand_16(
     Object parent,
     Invocation parentInvocation,
   ) : super(
@@ -246,8 +255,8 @@ class _FakeProviderSubscription_16<State1> extends _i1.SmartFake
         );
 }
 
-class _FakeRect_17 extends _i1.SmartFake implements _i17.Rect {
-  _FakeRect_17(
+class _FakeFlipCommand_17 extends _i1.SmartFake implements _i19.FlipCommand {
+  _FakeFlipCommand_17(
     Object parent,
     Invocation parentInvocation,
   ) : super(
@@ -256,8 +265,9 @@ class _FakeRect_17 extends _i1.SmartFake implements _i17.Rect {
         );
 }
 
-class _FakeOffset_18 extends _i1.SmartFake implements _i17.Offset {
-  _FakeOffset_18(
+class _FakeProviderContainer_18 extends _i1.SmartFake
+    implements _i20.ProviderContainer {
+  _FakeProviderContainer_18(
     Object parent,
     Invocation parentInvocation,
   ) : super(
@@ -266,8 +276,50 @@ class _FakeOffset_18 extends _i1.SmartFake implements _i17.Offset {
         );
 }
 
-class _FakeTextStyle_19 extends _i1.SmartFake implements _i18.TextStyle {
-  _FakeTextStyle_19(
+class _FakeKeepAliveLink_19 extends _i1.SmartFake
+    implements _i20.KeepAliveLink {
+  _FakeKeepAliveLink_19(
+    Object parent,
+    Invocation parentInvocation,
+  ) : super(
+          parent,
+          parentInvocation,
+        );
+}
+
+class _FakeProviderSubscription_20<State1> extends _i1.SmartFake
+    implements _i20.ProviderSubscription<State1> {
+  _FakeProviderSubscription_20(
+    Object parent,
+    Invocation parentInvocation,
+  ) : super(
+          parent,
+          parentInvocation,
+        );
+}
+
+class _FakeRect_21 extends _i1.SmartFake implements _i21.Rect {
+  _FakeRect_21(
+    Object parent,
+    Invocation parentInvocation,
+  ) : super(
+          parent,
+          parentInvocation,
+        );
+}
+
+class _FakeOffset_22 extends _i1.SmartFake implements _i21.Offset {
+  _FakeOffset_22(
+    Object parent,
+    Invocation parentInvocation,
+  ) : super(
+          parent,
+          parentInvocation,
+        );
+}
+
+class _FakeTextStyle_23 extends _i1.SmartFake implements _i22.TextStyle {
+  _FakeTextStyle_23(
     Object parent,
     Invocation parentInvocation,
   ) : super(
@@ -277,13 +329,13 @@ class _FakeTextStyle_19 extends _i1.SmartFake implements _i18.TextStyle {
 
   @override
   String toString(
-          {_i18.DiagnosticLevel? minLevel = _i18.DiagnosticLevel.info}) =>
+          {_i22.DiagnosticLevel? minLevel = _i22.DiagnosticLevel.info}) =>
       super.toString();
 }
 
-class _FakePathWithActionHistory_20 extends _i1.SmartFake
-    implements _i19.PathWithActionHistory {
-  _FakePathWithActionHistory_20(
+class _FakePathWithActionHistory_24 extends _i1.SmartFake
+    implements _i23.PathWithActionHistory {
+  _FakePathWithActionHistory_24(
     Object parent,
     Invocation parentInvocation,
   ) : super(
@@ -292,9 +344,9 @@ class _FakePathWithActionHistory_20 extends _i1.SmartFake
         );
 }
 
-class _FakePictureRecorder_21 extends _i1.SmartFake
-    implements _i17.PictureRecorder {
-  _FakePictureRecorder_21(
+class _FakePictureRecorder_25 extends _i1.SmartFake
+    implements _i21.PictureRecorder {
+  _FakePictureRecorder_25(
     Object parent,
     Invocation parentInvocation,
   ) : super(
@@ -303,8 +355,8 @@ class _FakePictureRecorder_21 extends _i1.SmartFake
         );
 }
 
-class _FakeCanvas_22 extends _i1.SmartFake implements _i17.Canvas {
-  _FakeCanvas_22(
+class _FakeCanvas_26 extends _i1.SmartFake implements _i21.Canvas {
+  _FakeCanvas_26(
     Object parent,
     Invocation parentInvocation,
   ) : super(
@@ -316,7 +368,7 @@ class _FakeCanvas_22 extends _i1.SmartFake implements _i17.Canvas {
 /// A class which mocks [CommandManager].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockCommandManager extends _i1.Mock implements _i20.CommandManager {
+class MockCommandManager extends _i1.Mock implements _i24.CommandManager {
   MockCommandManager() {
     _i1.throwOnMissingStub(this);
   }
@@ -334,9 +386,18 @@ class MockCommandManager extends _i1.Mock implements _i20.CommandManager {
       ) as List<_i2.Command>);
 
   @override
-  void addGraphicCommand(_i21.GraphicCommand? command) => super.noSuchMethod(
+  void addGraphicCommand(_i25.GraphicCommand? command) => super.noSuchMethod(
         Invocation.method(
           #addGraphicCommand,
+          [command],
+        ),
+        returnValueForMissingStub: null,
+      );
+
+  @override
+  void addCommand(_i2.Command? command) => super.noSuchMethod(
+        Invocation.method(
+          #addCommand,
           [command],
         ),
         returnValueForMissingStub: null,
@@ -352,7 +413,7 @@ class MockCommandManager extends _i1.Mock implements _i20.CommandManager {
       );
 
   @override
-  void executeLastCommand(_i17.Canvas? canvas) => super.noSuchMethod(
+  void executeLastCommand(_i21.Canvas? canvas) => super.noSuchMethod(
         Invocation.method(
           #executeLastCommand,
           [canvas],
@@ -361,7 +422,7 @@ class MockCommandManager extends _i1.Mock implements _i20.CommandManager {
       );
 
   @override
-  void executeAllCommands(_i17.Canvas? canvas) => super.noSuchMethod(
+  void executeAllCommands(_i21.Canvas? canvas) => super.noSuchMethod(
         Invocation.method(
           #executeAllCommands,
           [canvas],
@@ -400,7 +461,7 @@ class MockCommandManager extends _i1.Mock implements _i20.CommandManager {
 
   @override
   void drawLineToolGhostPaths(
-    _i17.Canvas? canvas,
+    _i21.Canvas? canvas,
     _i5.LineCommand? ingoingGhostPathCommand,
     _i5.LineCommand? outgoingGhostPathCommand,
   ) =>
@@ -418,8 +479,8 @@ class MockCommandManager extends _i1.Mock implements _i20.CommandManager {
 
   @override
   void drawLineToolVertices(
-    _i17.Canvas? canvas,
-    _i22.VertexStack? vertexStack,
+    _i21.Canvas? canvas,
+    _i26.VertexStack? vertexStack,
   ) =>
       super.noSuchMethod(
         Invocation.method(
@@ -457,7 +518,7 @@ class MockCommandManager extends _i1.Mock implements _i20.CommandManager {
       );
 
   @override
-  _i3.ToolData getNextTool(_i20.ActionType? actionType) => (super.noSuchMethod(
+  _i3.ToolData getNextTool(_i24.ActionType? actionType) => (super.noSuchMethod(
         Invocation.method(
           #getNextTool,
           [actionType],
@@ -484,15 +545,15 @@ class MockCommandManager extends _i1.Mock implements _i20.CommandManager {
 /// A class which mocks [CommandFactory].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockCommandFactory extends _i1.Mock implements _i23.CommandFactory {
+class MockCommandFactory extends _i1.Mock implements _i27.CommandFactory {
   MockCommandFactory() {
     _i1.throwOnMissingStub(this);
   }
 
   @override
   _i4.PathCommand createPathCommand(
-    _i19.PathWithActionHistory? path,
-    _i17.Paint? paint, {
+    _i23.PathWithActionHistory? path,
+    _i21.Paint? paint, {
     bool? isCursor = false,
   }) =>
       (super.noSuchMethod(
@@ -519,10 +580,10 @@ class MockCommandFactory extends _i1.Mock implements _i23.CommandFactory {
 
   @override
   _i5.LineCommand createLineCommand(
-    _i19.PathWithActionHistory? path,
-    _i17.Paint? paint,
-    _i17.Offset? startPoint,
-    _i17.Offset? endPoint,
+    _i23.PathWithActionHistory? path,
+    _i21.Paint? paint,
+    _i21.Offset? startPoint,
+    _i21.Offset? endPoint,
   ) =>
       (super.noSuchMethod(
         Invocation.method(
@@ -550,12 +611,12 @@ class MockCommandFactory extends _i1.Mock implements _i23.CommandFactory {
 
   @override
   _i6.SquareShapeCommand createSquareShapeCommand(
-    _i17.Paint? paint,
-    _i17.Offset? topLeft,
-    _i17.Offset? topRight,
-    _i17.Offset? bottomLeft,
-    _i17.Offset? bottomRight,
-    _i24.ShapeStyle? style,
+    _i21.Paint? paint,
+    _i21.Offset? topLeft,
+    _i21.Offset? topRight,
+    _i21.Offset? bottomLeft,
+    _i21.Offset? bottomRight,
+    _i28.ShapeStyle? style,
   ) =>
       (super.noSuchMethod(
         Invocation.method(
@@ -587,11 +648,11 @@ class MockCommandFactory extends _i1.Mock implements _i23.CommandFactory {
 
   @override
   _i7.EllipseShapeCommand createEllipseShapeCommand(
-    _i17.Paint? paint,
+    _i21.Paint? paint,
     double? radiusX,
     double? radiusY,
-    _i17.Offset? center,
-    _i24.ShapeStyle? style,
+    _i21.Offset? center,
+    _i28.ShapeStyle? style,
     double? angle,
   ) =>
       (super.noSuchMethod(
@@ -624,9 +685,9 @@ class MockCommandFactory extends _i1.Mock implements _i23.CommandFactory {
 
   @override
   _i8.ClipboardCommand createClipboardCommand(
-    _i17.Paint? paint,
-    _i25.Uint8List? imageData,
-    _i17.Offset? offset,
+    _i21.Paint? paint,
+    _i29.Uint8List? imageData,
+    _i21.Offset? offset,
     double? scale,
     double? rotation,
   ) =>
@@ -658,9 +719,9 @@ class MockCommandFactory extends _i1.Mock implements _i23.CommandFactory {
 
   @override
   _i9.ImportCommand createImportCommand(
-    _i17.Paint? paint,
-    _i25.Uint8List? imageData,
-    _i17.Offset? offset,
+    _i21.Paint? paint,
+    _i29.Uint8List? imageData,
+    _i21.Offset? offset,
     double? scale,
     double? rotation,
   ) =>
@@ -692,11 +753,11 @@ class MockCommandFactory extends _i1.Mock implements _i23.CommandFactory {
 
   @override
   _i10.TextCommand createTextCommand(
-    _i17.Offset? point,
+    _i21.Offset? point,
     String? text,
-    _i18.TextStyle? style,
+    _i22.TextStyle? style,
     double? fontSize,
-    _i17.Paint? paint,
+    _i21.Paint? paint,
     double? rotationAngle, {
     double? scaleX = 1.0,
     double? scaleY = 1.0,
@@ -739,11 +800,11 @@ class MockCommandFactory extends _i1.Mock implements _i23.CommandFactory {
 
   @override
   _i11.StarShapeCommand createStarShapeCommand(
-    _i17.Paint? paint,
+    _i21.Paint? paint,
     int? numPoints,
     double? angle,
-    _i17.Offset? center,
-    _i24.ShapeStyle? style,
+    _i21.Offset? center,
+    _i28.ShapeStyle? style,
     double? radiusX,
     double? radiusY,
   ) =>
@@ -779,12 +840,12 @@ class MockCommandFactory extends _i1.Mock implements _i23.CommandFactory {
 
   @override
   _i12.HeartShapeCommand createHeartShapeCommand(
-    _i17.Paint? paint,
+    _i21.Paint? paint,
     double? width,
     double? height,
     double? angle,
-    _i17.Offset? center,
-    _i24.ShapeStyle? style,
+    _i21.Offset? center,
+    _i28.ShapeStyle? style,
   ) =>
       (super.noSuchMethod(
         Invocation.method(
@@ -816,8 +877,8 @@ class MockCommandFactory extends _i1.Mock implements _i23.CommandFactory {
 
   @override
   _i13.SprayCommand createSprayCommand(
-    List<_i17.Offset>? points,
-    _i17.Paint? paint,
+    List<_i21.Offset>? points,
+    _i21.Paint? paint,
   ) =>
       (super.noSuchMethod(
         Invocation.method(
@@ -840,7 +901,7 @@ class MockCommandFactory extends _i1.Mock implements _i23.CommandFactory {
       ) as _i13.SprayCommand);
 
   @override
-  _i14.DeleteRegionCommand createDeleteRegionCommand(_i17.Rect? region) =>
+  _i14.DeleteRegionCommand createDeleteRegionCommand(_i21.Rect? region) =>
       (super.noSuchMethod(
         Invocation.method(
           #createDeleteRegionCommand,
@@ -857,9 +918,9 @@ class MockCommandFactory extends _i1.Mock implements _i23.CommandFactory {
 
   @override
   _i15.ColorChangedCommand createColorChangedCommand(
-    _i17.Color? oldColor,
-    _i17.Color? newColor,
-    _i17.Paint? paint,
+    _i21.Color? oldColor,
+    _i21.Color? newColor,
+    _i21.Paint? paint,
   ) =>
       (super.noSuchMethod(
         Invocation.method(
@@ -882,33 +943,125 @@ class MockCommandFactory extends _i1.Mock implements _i23.CommandFactory {
           ),
         ),
       ) as _i15.ColorChangedCommand);
+
+  @override
+  _i16.CropCommand createCropCommand(
+    int? left,
+    int? top,
+    int? right,
+    int? bottom,
+    int? maxResolution,
+  ) =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #createCropCommand,
+          [
+            left,
+            top,
+            right,
+            bottom,
+            maxResolution,
+          ],
+        ),
+        returnValue: _FakeCropCommand_14(
+          this,
+          Invocation.method(
+            #createCropCommand,
+            [
+              left,
+              top,
+              right,
+              bottom,
+              maxResolution,
+            ],
+          ),
+        ),
+      ) as _i16.CropCommand);
+
+  @override
+  _i17.ResizeCommand createResizeCommand(
+    int? newWidth,
+    int? newHeight,
+  ) =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #createResizeCommand,
+          [
+            newWidth,
+            newHeight,
+          ],
+        ),
+        returnValue: _FakeResizeCommand_15(
+          this,
+          Invocation.method(
+            #createResizeCommand,
+            [
+              newWidth,
+              newHeight,
+            ],
+          ),
+        ),
+      ) as _i17.ResizeCommand);
+
+  @override
+  _i18.RotateCommand createRotateCommand(
+          _i30.RotateDirection? rotateDirection) =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #createRotateCommand,
+          [rotateDirection],
+        ),
+        returnValue: _FakeRotateCommand_16(
+          this,
+          Invocation.method(
+            #createRotateCommand,
+            [rotateDirection],
+          ),
+        ),
+      ) as _i18.RotateCommand);
+
+  @override
+  _i19.FlipCommand createFlipCommand(_i31.FlipDirection? flipDirection) =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #createFlipCommand,
+          [flipDirection],
+        ),
+        returnValue: _FakeFlipCommand_17(
+          this,
+          Invocation.method(
+            #createFlipCommand,
+            [flipDirection],
+          ),
+        ),
+      ) as _i19.FlipCommand);
 }
 
 /// A class which mocks [Ref].
 ///
 /// See the documentation for Mockito's code generation for more information.
 class MockRef<State extends Object?> extends _i1.Mock
-    implements _i16.Ref<State> {
+    implements _i20.Ref<State> {
   MockRef() {
     _i1.throwOnMissingStub(this);
   }
 
   @override
-  _i16.ProviderContainer get container => (super.noSuchMethod(
+  _i20.ProviderContainer get container => (super.noSuchMethod(
         Invocation.getter(#container),
-        returnValue: _FakeProviderContainer_14(
+        returnValue: _FakeProviderContainer_18(
           this,
           Invocation.getter(#container),
         ),
-      ) as _i16.ProviderContainer);
+      ) as _i20.ProviderContainer);
 
   @override
-  T refresh<T>(_i16.Refreshable<T>? provider) => (super.noSuchMethod(
+  T refresh<T>(_i20.Refreshable<T>? provider) => (super.noSuchMethod(
         Invocation.method(
           #refresh,
           [provider],
         ),
-        returnValue: _i26.dummyValue<T>(
+        returnValue: _i32.dummyValue<T>(
           this,
           Invocation.method(
             #refresh,
@@ -918,7 +1071,7 @@ class MockRef<State extends Object?> extends _i1.Mock
       ) as T);
 
   @override
-  void invalidate(_i16.ProviderOrFamily? provider) => super.noSuchMethod(
+  void invalidate(_i20.ProviderOrFamily? provider) => super.noSuchMethod(
         Invocation.method(
           #invalidate,
           [provider],
@@ -1010,12 +1163,12 @@ class MockRef<State extends Object?> extends _i1.Mock
       );
 
   @override
-  T read<T>(_i16.ProviderListenable<T>? provider) => (super.noSuchMethod(
+  T read<T>(_i20.ProviderListenable<T>? provider) => (super.noSuchMethod(
         Invocation.method(
           #read,
           [provider],
         ),
-        returnValue: _i26.dummyValue<T>(
+        returnValue: _i32.dummyValue<T>(
           this,
           Invocation.method(
             #read,
@@ -1025,7 +1178,7 @@ class MockRef<State extends Object?> extends _i1.Mock
       ) as T);
 
   @override
-  bool exists(_i16.ProviderBase<Object?>? provider) => (super.noSuchMethod(
+  bool exists(_i20.ProviderBase<Object?>? provider) => (super.noSuchMethod(
         Invocation.method(
           #exists,
           [provider],
@@ -1034,12 +1187,12 @@ class MockRef<State extends Object?> extends _i1.Mock
       ) as bool);
 
   @override
-  T watch<T>(_i16.ProviderListenable<T>? provider) => (super.noSuchMethod(
+  T watch<T>(_i20.ProviderListenable<T>? provider) => (super.noSuchMethod(
         Invocation.method(
           #watch,
           [provider],
         ),
-        returnValue: _i26.dummyValue<T>(
+        returnValue: _i32.dummyValue<T>(
           this,
           Invocation.method(
             #watch,
@@ -1049,23 +1202,23 @@ class MockRef<State extends Object?> extends _i1.Mock
       ) as T);
 
   @override
-  _i16.KeepAliveLink keepAlive() => (super.noSuchMethod(
+  _i20.KeepAliveLink keepAlive() => (super.noSuchMethod(
         Invocation.method(
           #keepAlive,
           [],
         ),
-        returnValue: _FakeKeepAliveLink_15(
+        returnValue: _FakeKeepAliveLink_19(
           this,
           Invocation.method(
             #keepAlive,
             [],
           ),
         ),
-      ) as _i16.KeepAliveLink);
+      ) as _i20.KeepAliveLink);
 
   @override
-  _i16.ProviderSubscription<T> listen<T>(
-    _i16.ProviderListenable<T>? provider,
+  _i20.ProviderSubscription<T> listen<T>(
+    _i20.ProviderListenable<T>? provider,
     void Function(
       T?,
       T,
@@ -1088,7 +1241,7 @@ class MockRef<State extends Object?> extends _i1.Mock
             #fireImmediately: fireImmediately,
           },
         ),
-        returnValue: _FakeProviderSubscription_16<T>(
+        returnValue: _FakeProviderSubscription_20<T>(
           this,
           Invocation.method(
             #listen,
@@ -1102,13 +1255,13 @@ class MockRef<State extends Object?> extends _i1.Mock
             },
           ),
         ),
-      ) as _i16.ProviderSubscription<T>);
+      ) as _i20.ProviderSubscription<T>);
 }
 
 /// A class which mocks [Canvas].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockCanvas extends _i1.Mock implements _i17.Canvas {
+class MockCanvas extends _i1.Mock implements _i21.Canvas {
   MockCanvas() {
     _i1.throwOnMissingStub(this);
   }
@@ -1124,8 +1277,8 @@ class MockCanvas extends _i1.Mock implements _i17.Canvas {
 
   @override
   void saveLayer(
-    _i17.Rect? bounds,
-    _i17.Paint? paint,
+    _i21.Rect? bounds,
+    _i21.Paint? paint,
   ) =>
       super.noSuchMethod(
         Invocation.method(
@@ -1223,7 +1376,7 @@ class MockCanvas extends _i1.Mock implements _i17.Canvas {
       );
 
   @override
-  void transform(_i25.Float64List? matrix4) => super.noSuchMethod(
+  void transform(_i29.Float64List? matrix4) => super.noSuchMethod(
         Invocation.method(
           #transform,
           [matrix4],
@@ -1232,18 +1385,18 @@ class MockCanvas extends _i1.Mock implements _i17.Canvas {
       );
 
   @override
-  _i25.Float64List getTransform() => (super.noSuchMethod(
+  _i29.Float64List getTransform() => (super.noSuchMethod(
         Invocation.method(
           #getTransform,
           [],
         ),
-        returnValue: _i25.Float64List(0),
-      ) as _i25.Float64List);
+        returnValue: _i29.Float64List(0),
+      ) as _i29.Float64List);
 
   @override
   void clipRect(
-    _i17.Rect? rect, {
-    _i17.ClipOp? clipOp = _i17.ClipOp.intersect,
+    _i21.Rect? rect, {
+    _i21.ClipOp? clipOp = _i21.ClipOp.intersect,
     bool? doAntiAlias = true,
   }) =>
       super.noSuchMethod(
@@ -1260,7 +1413,7 @@ class MockCanvas extends _i1.Mock implements _i17.Canvas {
 
   @override
   void clipRRect(
-    _i17.RRect? rrect, {
+    _i21.RRect? rrect, {
     bool? doAntiAlias = true,
   }) =>
       super.noSuchMethod(
@@ -1274,7 +1427,7 @@ class MockCanvas extends _i1.Mock implements _i17.Canvas {
 
   @override
   void clipRSuperellipse(
-    _i17.RSuperellipse? rsuperellipse, {
+    _i21.RSuperellipse? rsuperellipse, {
     bool? doAntiAlias = true,
   }) =>
       super.noSuchMethod(
@@ -1288,7 +1441,7 @@ class MockCanvas extends _i1.Mock implements _i17.Canvas {
 
   @override
   void clipPath(
-    _i17.Path? path, {
+    _i21.Path? path, {
     bool? doAntiAlias = true,
   }) =>
       super.noSuchMethod(
@@ -1301,39 +1454,39 @@ class MockCanvas extends _i1.Mock implements _i17.Canvas {
       );
 
   @override
-  _i17.Rect getLocalClipBounds() => (super.noSuchMethod(
+  _i21.Rect getLocalClipBounds() => (super.noSuchMethod(
         Invocation.method(
           #getLocalClipBounds,
           [],
         ),
-        returnValue: _FakeRect_17(
+        returnValue: _FakeRect_21(
           this,
           Invocation.method(
             #getLocalClipBounds,
             [],
           ),
         ),
-      ) as _i17.Rect);
+      ) as _i21.Rect);
 
   @override
-  _i17.Rect getDestinationClipBounds() => (super.noSuchMethod(
+  _i21.Rect getDestinationClipBounds() => (super.noSuchMethod(
         Invocation.method(
           #getDestinationClipBounds,
           [],
         ),
-        returnValue: _FakeRect_17(
+        returnValue: _FakeRect_21(
           this,
           Invocation.method(
             #getDestinationClipBounds,
             [],
           ),
         ),
-      ) as _i17.Rect);
+      ) as _i21.Rect);
 
   @override
   void drawColor(
-    _i17.Color? color,
-    _i17.BlendMode? blendMode,
+    _i21.Color? color,
+    _i21.BlendMode? blendMode,
   ) =>
       super.noSuchMethod(
         Invocation.method(
@@ -1348,9 +1501,9 @@ class MockCanvas extends _i1.Mock implements _i17.Canvas {
 
   @override
   void drawLine(
-    _i17.Offset? p1,
-    _i17.Offset? p2,
-    _i17.Paint? paint,
+    _i21.Offset? p1,
+    _i21.Offset? p2,
+    _i21.Paint? paint,
   ) =>
       super.noSuchMethod(
         Invocation.method(
@@ -1365,7 +1518,7 @@ class MockCanvas extends _i1.Mock implements _i17.Canvas {
       );
 
   @override
-  void drawPaint(_i17.Paint? paint) => super.noSuchMethod(
+  void drawPaint(_i21.Paint? paint) => super.noSuchMethod(
         Invocation.method(
           #drawPaint,
           [paint],
@@ -1375,8 +1528,8 @@ class MockCanvas extends _i1.Mock implements _i17.Canvas {
 
   @override
   void drawRect(
-    _i17.Rect? rect,
-    _i17.Paint? paint,
+    _i21.Rect? rect,
+    _i21.Paint? paint,
   ) =>
       super.noSuchMethod(
         Invocation.method(
@@ -1391,8 +1544,8 @@ class MockCanvas extends _i1.Mock implements _i17.Canvas {
 
   @override
   void drawRRect(
-    _i17.RRect? rrect,
-    _i17.Paint? paint,
+    _i21.RRect? rrect,
+    _i21.Paint? paint,
   ) =>
       super.noSuchMethod(
         Invocation.method(
@@ -1407,9 +1560,9 @@ class MockCanvas extends _i1.Mock implements _i17.Canvas {
 
   @override
   void drawDRRect(
-    _i17.RRect? outer,
-    _i17.RRect? inner,
-    _i17.Paint? paint,
+    _i21.RRect? outer,
+    _i21.RRect? inner,
+    _i21.Paint? paint,
   ) =>
       super.noSuchMethod(
         Invocation.method(
@@ -1425,8 +1578,8 @@ class MockCanvas extends _i1.Mock implements _i17.Canvas {
 
   @override
   void drawRSuperellipse(
-    _i17.RSuperellipse? rsuperellipse,
-    _i17.Paint? paint,
+    _i21.RSuperellipse? rsuperellipse,
+    _i21.Paint? paint,
   ) =>
       super.noSuchMethod(
         Invocation.method(
@@ -1441,8 +1594,8 @@ class MockCanvas extends _i1.Mock implements _i17.Canvas {
 
   @override
   void drawOval(
-    _i17.Rect? rect,
-    _i17.Paint? paint,
+    _i21.Rect? rect,
+    _i21.Paint? paint,
   ) =>
       super.noSuchMethod(
         Invocation.method(
@@ -1457,9 +1610,9 @@ class MockCanvas extends _i1.Mock implements _i17.Canvas {
 
   @override
   void drawCircle(
-    _i17.Offset? c,
+    _i21.Offset? c,
     double? radius,
-    _i17.Paint? paint,
+    _i21.Paint? paint,
   ) =>
       super.noSuchMethod(
         Invocation.method(
@@ -1475,11 +1628,11 @@ class MockCanvas extends _i1.Mock implements _i17.Canvas {
 
   @override
   void drawArc(
-    _i17.Rect? rect,
+    _i21.Rect? rect,
     double? startAngle,
     double? sweepAngle,
     bool? useCenter,
-    _i17.Paint? paint,
+    _i21.Paint? paint,
   ) =>
       super.noSuchMethod(
         Invocation.method(
@@ -1497,8 +1650,8 @@ class MockCanvas extends _i1.Mock implements _i17.Canvas {
 
   @override
   void drawPath(
-    _i17.Path? path,
-    _i17.Paint? paint,
+    _i21.Path? path,
+    _i21.Paint? paint,
   ) =>
       super.noSuchMethod(
         Invocation.method(
@@ -1513,9 +1666,9 @@ class MockCanvas extends _i1.Mock implements _i17.Canvas {
 
   @override
   void drawImage(
-    _i17.Image? image,
-    _i17.Offset? offset,
-    _i17.Paint? paint,
+    _i21.Image? image,
+    _i21.Offset? offset,
+    _i21.Paint? paint,
   ) =>
       super.noSuchMethod(
         Invocation.method(
@@ -1531,10 +1684,10 @@ class MockCanvas extends _i1.Mock implements _i17.Canvas {
 
   @override
   void drawImageRect(
-    _i17.Image? image,
-    _i17.Rect? src,
-    _i17.Rect? dst,
-    _i17.Paint? paint,
+    _i21.Image? image,
+    _i21.Rect? src,
+    _i21.Rect? dst,
+    _i21.Paint? paint,
   ) =>
       super.noSuchMethod(
         Invocation.method(
@@ -1551,10 +1704,10 @@ class MockCanvas extends _i1.Mock implements _i17.Canvas {
 
   @override
   void drawImageNine(
-    _i17.Image? image,
-    _i17.Rect? center,
-    _i17.Rect? dst,
-    _i17.Paint? paint,
+    _i21.Image? image,
+    _i21.Rect? center,
+    _i21.Rect? dst,
+    _i21.Paint? paint,
   ) =>
       super.noSuchMethod(
         Invocation.method(
@@ -1570,7 +1723,7 @@ class MockCanvas extends _i1.Mock implements _i17.Canvas {
       );
 
   @override
-  void drawPicture(_i17.Picture? picture) => super.noSuchMethod(
+  void drawPicture(_i21.Picture? picture) => super.noSuchMethod(
         Invocation.method(
           #drawPicture,
           [picture],
@@ -1580,8 +1733,8 @@ class MockCanvas extends _i1.Mock implements _i17.Canvas {
 
   @override
   void drawParagraph(
-    _i17.Paragraph? paragraph,
-    _i17.Offset? offset,
+    _i21.Paragraph? paragraph,
+    _i21.Offset? offset,
   ) =>
       super.noSuchMethod(
         Invocation.method(
@@ -1596,9 +1749,9 @@ class MockCanvas extends _i1.Mock implements _i17.Canvas {
 
   @override
   void drawPoints(
-    _i17.PointMode? pointMode,
-    List<_i17.Offset>? points,
-    _i17.Paint? paint,
+    _i21.PointMode? pointMode,
+    List<_i21.Offset>? points,
+    _i21.Paint? paint,
   ) =>
       super.noSuchMethod(
         Invocation.method(
@@ -1614,9 +1767,9 @@ class MockCanvas extends _i1.Mock implements _i17.Canvas {
 
   @override
   void drawRawPoints(
-    _i17.PointMode? pointMode,
-    _i25.Float32List? points,
-    _i17.Paint? paint,
+    _i21.PointMode? pointMode,
+    _i29.Float32List? points,
+    _i21.Paint? paint,
   ) =>
       super.noSuchMethod(
         Invocation.method(
@@ -1632,9 +1785,9 @@ class MockCanvas extends _i1.Mock implements _i17.Canvas {
 
   @override
   void drawVertices(
-    _i17.Vertices? vertices,
-    _i17.BlendMode? blendMode,
-    _i17.Paint? paint,
+    _i21.Vertices? vertices,
+    _i21.BlendMode? blendMode,
+    _i21.Paint? paint,
   ) =>
       super.noSuchMethod(
         Invocation.method(
@@ -1650,13 +1803,13 @@ class MockCanvas extends _i1.Mock implements _i17.Canvas {
 
   @override
   void drawAtlas(
-    _i17.Image? atlas,
-    List<_i17.RSTransform>? transforms,
-    List<_i17.Rect>? rects,
-    List<_i17.Color>? colors,
-    _i17.BlendMode? blendMode,
-    _i17.Rect? cullRect,
-    _i17.Paint? paint,
+    _i21.Image? atlas,
+    List<_i21.RSTransform>? transforms,
+    List<_i21.Rect>? rects,
+    List<_i21.Color>? colors,
+    _i21.BlendMode? blendMode,
+    _i21.Rect? cullRect,
+    _i21.Paint? paint,
   ) =>
       super.noSuchMethod(
         Invocation.method(
@@ -1676,13 +1829,13 @@ class MockCanvas extends _i1.Mock implements _i17.Canvas {
 
   @override
   void drawRawAtlas(
-    _i17.Image? atlas,
-    _i25.Float32List? rstTransforms,
-    _i25.Float32List? rects,
-    _i25.Int32List? colors,
-    _i17.BlendMode? blendMode,
-    _i17.Rect? cullRect,
-    _i17.Paint? paint,
+    _i21.Image? atlas,
+    _i29.Float32List? rstTransforms,
+    _i29.Float32List? rects,
+    _i29.Int32List? colors,
+    _i21.BlendMode? blendMode,
+    _i21.Rect? cullRect,
+    _i21.Paint? paint,
   ) =>
       super.noSuchMethod(
         Invocation.method(
@@ -1702,8 +1855,8 @@ class MockCanvas extends _i1.Mock implements _i17.Canvas {
 
   @override
   void drawShadow(
-    _i17.Path? path,
-    _i17.Color? color,
+    _i21.Path? path,
+    _i21.Color? color,
     double? elevation,
     bool? transparentOccluder,
   ) =>
@@ -1730,16 +1883,16 @@ class MockTextCommand extends _i1.Mock implements _i10.TextCommand {
   }
 
   @override
-  _i17.Offset get point => (super.noSuchMethod(
+  _i21.Offset get point => (super.noSuchMethod(
         Invocation.getter(#point),
-        returnValue: _FakeOffset_18(
+        returnValue: _FakeOffset_22(
           this,
           Invocation.getter(#point),
         ),
-      ) as _i17.Offset);
+      ) as _i21.Offset);
 
   @override
-  set point(_i17.Offset? _point) => super.noSuchMethod(
+  set point(_i21.Offset? _point) => super.noSuchMethod(
         Invocation.setter(
           #point,
           _point,
@@ -1748,18 +1901,18 @@ class MockTextCommand extends _i1.Mock implements _i10.TextCommand {
       );
 
   @override
-  _i18.TextStyle get style => (super.noSuchMethod(
+  _i22.TextStyle get style => (super.noSuchMethod(
         Invocation.getter(#style),
-        returnValue: _FakeTextStyle_19(
+        returnValue: _FakeTextStyle_23(
           this,
           Invocation.getter(#style),
         ),
-      ) as _i18.TextStyle);
+      ) as _i22.TextStyle);
 
   @override
   String get text => (super.noSuchMethod(
         Invocation.getter(#text),
-        returnValue: _i26.dummyValue<String>(
+        returnValue: _i32.dummyValue<String>(
           this,
           Invocation.getter(#text),
         ),
@@ -1780,7 +1933,7 @@ class MockTextCommand extends _i1.Mock implements _i10.TextCommand {
   @override
   String get type => (super.noSuchMethod(
         Invocation.getter(#type),
-        returnValue: _i26.dummyValue<String>(
+        returnValue: _i32.dummyValue<String>(
           this,
           Invocation.getter(#type),
         ),
@@ -1817,16 +1970,16 @@ class MockTextCommand extends _i1.Mock implements _i10.TextCommand {
       ) as bool);
 
   @override
-  _i17.Paint get paint => (super.noSuchMethod(
+  _i21.Paint get paint => (super.noSuchMethod(
         Invocation.getter(#paint),
-        returnValue: _i26.dummyValue<_i17.Paint>(
+        returnValue: _i32.dummyValue<_i21.Paint>(
           this,
           Invocation.getter(#paint),
         ),
-      ) as _i17.Paint);
+      ) as _i21.Paint);
 
   @override
-  void call(_i17.Canvas? canvas) => super.noSuchMethod(
+  void call(_i21.Canvas? canvas) => super.noSuchMethod(
         Invocation.method(
           #call,
           [canvas],
@@ -1844,89 +1997,89 @@ class MockTextCommand extends _i1.Mock implements _i10.TextCommand {
       ) as Map<String, dynamic>);
 
   @override
-  _i27.Future<void> prepareForRuntime() => (super.noSuchMethod(
+  _i33.Future<void> prepareForRuntime() => (super.noSuchMethod(
         Invocation.method(
           #prepareForRuntime,
           [],
         ),
-        returnValue: _i27.Future<void>.value(),
-        returnValueForMissingStub: _i27.Future<void>.value(),
-      ) as _i27.Future<void>);
+        returnValue: _i33.Future<void>.value(),
+        returnValueForMissingStub: _i33.Future<void>.value(),
+      ) as _i33.Future<void>);
 }
 
 /// A class which mocks [GraphicFactory].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockGraphicFactory extends _i1.Mock implements _i28.GraphicFactory {
+class MockGraphicFactory extends _i1.Mock implements _i34.GraphicFactory {
   MockGraphicFactory() {
     _i1.throwOnMissingStub(this);
   }
 
   @override
-  _i17.Paint createPaint() => (super.noSuchMethod(
+  _i21.Paint createPaint() => (super.noSuchMethod(
         Invocation.method(
           #createPaint,
           [],
         ),
-        returnValue: _i26.dummyValue<_i17.Paint>(
+        returnValue: _i32.dummyValue<_i21.Paint>(
           this,
           Invocation.method(
             #createPaint,
             [],
           ),
         ),
-      ) as _i17.Paint);
+      ) as _i21.Paint);
 
   @override
-  _i19.PathWithActionHistory createPathWithActionHistory() =>
+  _i23.PathWithActionHistory createPathWithActionHistory() =>
       (super.noSuchMethod(
         Invocation.method(
           #createPathWithActionHistory,
           [],
         ),
-        returnValue: _FakePathWithActionHistory_20(
+        returnValue: _FakePathWithActionHistory_24(
           this,
           Invocation.method(
             #createPathWithActionHistory,
             [],
           ),
         ),
-      ) as _i19.PathWithActionHistory);
+      ) as _i23.PathWithActionHistory);
 
   @override
-  _i17.PictureRecorder createPictureRecorder() => (super.noSuchMethod(
+  _i21.PictureRecorder createPictureRecorder() => (super.noSuchMethod(
         Invocation.method(
           #createPictureRecorder,
           [],
         ),
-        returnValue: _FakePictureRecorder_21(
+        returnValue: _FakePictureRecorder_25(
           this,
           Invocation.method(
             #createPictureRecorder,
             [],
           ),
         ),
-      ) as _i17.PictureRecorder);
+      ) as _i21.PictureRecorder);
 
   @override
-  _i17.Canvas createCanvasWithRecorder(_i17.PictureRecorder? recorder) =>
+  _i21.Canvas createCanvasWithRecorder(_i21.PictureRecorder? recorder) =>
       (super.noSuchMethod(
         Invocation.method(
           #createCanvasWithRecorder,
           [recorder],
         ),
-        returnValue: _FakeCanvas_22(
+        returnValue: _FakeCanvas_26(
           this,
           Invocation.method(
             #createCanvasWithRecorder,
             [recorder],
           ),
         ),
-      ) as _i17.Canvas);
+      ) as _i21.Canvas);
 
   @override
-  _i17.Paint createWatercolorPaint(
-    _i17.Paint? originalPaint,
+  _i21.Paint createWatercolorPaint(
+    _i21.Paint? originalPaint,
     double? blurSigma,
   ) =>
       (super.noSuchMethod(
@@ -1937,7 +2090,7 @@ class MockGraphicFactory extends _i1.Mock implements _i28.GraphicFactory {
             blurSigma,
           ],
         ),
-        returnValue: _i26.dummyValue<_i17.Paint>(
+        returnValue: _i32.dummyValue<_i21.Paint>(
           this,
           Invocation.method(
             #createWatercolorPaint,
@@ -1947,43 +2100,43 @@ class MockGraphicFactory extends _i1.Mock implements _i28.GraphicFactory {
             ],
           ),
         ),
-      ) as _i17.Paint);
+      ) as _i21.Paint);
 
   @override
-  _i17.Paint copyPaint(_i17.Paint? original) => (super.noSuchMethod(
+  _i21.Paint copyPaint(_i21.Paint? original) => (super.noSuchMethod(
         Invocation.method(
           #copyPaint,
           [original],
         ),
-        returnValue: _i26.dummyValue<_i17.Paint>(
+        returnValue: _i32.dummyValue<_i21.Paint>(
           this,
           Invocation.method(
             #copyPaint,
             [original],
           ),
         ),
-      ) as _i17.Paint);
+      ) as _i21.Paint);
 }
 
 /// A class which mocks [BoundingBox].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockBoundingBox extends _i1.Mock implements _i29.BoundingBox {
+class MockBoundingBox extends _i1.Mock implements _i35.BoundingBox {
   MockBoundingBox() {
     _i1.throwOnMissingStub(this);
   }
 
   @override
-  _i17.Offset get center => (super.noSuchMethod(
+  _i21.Offset get center => (super.noSuchMethod(
         Invocation.getter(#center),
-        returnValue: _FakeOffset_18(
+        returnValue: _FakeOffset_22(
           this,
           Invocation.getter(#center),
         ),
-      ) as _i17.Offset);
+      ) as _i21.Offset);
 
   @override
-  set center(_i17.Offset? _center) => super.noSuchMethod(
+  set center(_i21.Offset? _center) => super.noSuchMethod(
         Invocation.setter(
           #center,
           _center,
@@ -2037,13 +2190,13 @@ class MockBoundingBox extends _i1.Mock implements _i29.BoundingBox {
       );
 
   @override
-  _i30.BoundingBoxAction get currentAction => (super.noSuchMethod(
+  _i36.BoundingBoxAction get currentAction => (super.noSuchMethod(
         Invocation.getter(#currentAction),
-        returnValue: _i30.BoundingBoxAction.none,
-      ) as _i30.BoundingBoxAction);
+        returnValue: _i36.BoundingBoxAction.none,
+      ) as _i36.BoundingBoxAction);
 
   @override
-  set currentAction(_i30.BoundingBoxAction? _currentAction) =>
+  set currentAction(_i36.BoundingBoxAction? _currentAction) =>
       super.noSuchMethod(
         Invocation.setter(
           #currentAction,
@@ -2053,15 +2206,15 @@ class MockBoundingBox extends _i1.Mock implements _i29.BoundingBox {
       );
 
   @override
-  _i31.BoundingBoxResizeAction get currentBoundingBoxResizeAction =>
+  _i37.BoundingBoxResizeAction get currentBoundingBoxResizeAction =>
       (super.noSuchMethod(
         Invocation.getter(#currentBoundingBoxResizeAction),
-        returnValue: _i31.BoundingBoxResizeAction.none,
-      ) as _i31.BoundingBoxResizeAction);
+        returnValue: _i37.BoundingBoxResizeAction.none,
+      ) as _i37.BoundingBoxResizeAction);
 
   @override
   set currentBoundingBoxResizeAction(
-          _i31.BoundingBoxResizeAction? _currentBoundingBoxResizeAction) =>
+          _i37.BoundingBoxResizeAction? _currentBoundingBoxResizeAction) =>
       super.noSuchMethod(
         Invocation.setter(
           #currentBoundingBoxResizeAction,
@@ -2071,7 +2224,7 @@ class MockBoundingBox extends _i1.Mock implements _i29.BoundingBox {
       );
 
   @override
-  set lastDragGlobalPosition(_i17.Offset? _lastDragGlobalPosition) =>
+  set lastDragGlobalPosition(_i21.Offset? _lastDragGlobalPosition) =>
       super.noSuchMethod(
         Invocation.setter(
           #lastDragGlobalPosition,
@@ -2081,7 +2234,7 @@ class MockBoundingBox extends _i1.Mock implements _i29.BoundingBox {
       );
 
   @override
-  set dragStartLocalPosition(_i17.Offset? _dragStartLocalPosition) =>
+  set dragStartLocalPosition(_i21.Offset? _dragStartLocalPosition) =>
       super.noSuchMethod(
         Invocation.setter(
           #dragStartLocalPosition,
@@ -2107,16 +2260,16 @@ class MockBoundingBox extends _i1.Mock implements _i29.BoundingBox {
       );
 
   @override
-  _i17.Paint get boxPaint => (super.noSuchMethod(
+  _i21.Paint get boxPaint => (super.noSuchMethod(
         Invocation.getter(#boxPaint),
-        returnValue: _i26.dummyValue<_i17.Paint>(
+        returnValue: _i32.dummyValue<_i21.Paint>(
           this,
           Invocation.getter(#boxPaint),
         ),
-      ) as _i17.Paint);
+      ) as _i21.Paint);
 
   @override
-  set boxPaint(_i17.Paint? _boxPaint) => super.noSuchMethod(
+  set boxPaint(_i21.Paint? _boxPaint) => super.noSuchMethod(
         Invocation.setter(
           #boxPaint,
           _boxPaint,
@@ -2125,16 +2278,16 @@ class MockBoundingBox extends _i1.Mock implements _i29.BoundingBox {
       );
 
   @override
-  _i17.Paint get handlePaint => (super.noSuchMethod(
+  _i21.Paint get handlePaint => (super.noSuchMethod(
         Invocation.getter(#handlePaint),
-        returnValue: _i26.dummyValue<_i17.Paint>(
+        returnValue: _i32.dummyValue<_i21.Paint>(
           this,
           Invocation.getter(#handlePaint),
         ),
-      ) as _i17.Paint);
+      ) as _i21.Paint);
 
   @override
-  set handlePaint(_i17.Paint? _handlePaint) => super.noSuchMethod(
+  set handlePaint(_i21.Paint? _handlePaint) => super.noSuchMethod(
         Invocation.setter(
           #handlePaint,
           _handlePaint,
@@ -2143,16 +2296,16 @@ class MockBoundingBox extends _i1.Mock implements _i29.BoundingBox {
       );
 
   @override
-  _i17.Paint get rotationHandlePaint => (super.noSuchMethod(
+  _i21.Paint get rotationHandlePaint => (super.noSuchMethod(
         Invocation.getter(#rotationHandlePaint),
-        returnValue: _i26.dummyValue<_i17.Paint>(
+        returnValue: _i32.dummyValue<_i21.Paint>(
           this,
           Invocation.getter(#rotationHandlePaint),
         ),
-      ) as _i17.Paint);
+      ) as _i21.Paint);
 
   @override
-  set rotationHandlePaint(_i17.Paint? _rotationHandlePaint) =>
+  set rotationHandlePaint(_i21.Paint? _rotationHandlePaint) =>
       super.noSuchMethod(
         Invocation.setter(
           #rotationHandlePaint,
@@ -2177,25 +2330,25 @@ class MockBoundingBox extends _i1.Mock implements _i29.BoundingBox {
       );
 
   @override
-  _i17.Rect get rect => (super.noSuchMethod(
+  _i21.Rect get rect => (super.noSuchMethod(
         Invocation.getter(#rect),
-        returnValue: _FakeRect_17(
+        returnValue: _FakeRect_21(
           this,
           Invocation.getter(#rect),
         ),
-      ) as _i17.Rect);
+      ) as _i21.Rect);
 
   @override
-  List<_i17.Offset> getCorners() => (super.noSuchMethod(
+  List<_i21.Offset> getCorners() => (super.noSuchMethod(
         Invocation.method(
           #getCorners,
           [],
         ),
-        returnValue: <_i17.Offset>[],
-      ) as List<_i17.Offset>);
+        returnValue: <_i21.Offset>[],
+      ) as List<_i21.Offset>);
 
   @override
-  void determineAction(_i17.Offset? globalPoint) => super.noSuchMethod(
+  void determineAction(_i21.Offset? globalPoint) => super.noSuchMethod(
         Invocation.method(
           #determineAction,
           [globalPoint],
@@ -2204,7 +2357,7 @@ class MockBoundingBox extends _i1.Mock implements _i29.BoundingBox {
       );
 
   @override
-  void updateDrag(_i17.Offset? globalPoint) => super.noSuchMethod(
+  void updateDrag(_i21.Offset? globalPoint) => super.noSuchMethod(
         Invocation.method(
           #updateDrag,
           [globalPoint],
@@ -2222,7 +2375,7 @@ class MockBoundingBox extends _i1.Mock implements _i29.BoundingBox {
       );
 
   @override
-  void drawGuides(_i17.Canvas? canvas) => super.noSuchMethod(
+  void drawGuides(_i21.Canvas? canvas) => super.noSuchMethod(
         Invocation.method(
           #drawGuides,
           [canvas],

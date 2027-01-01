@@ -7,7 +7,7 @@ part of 'canvas_state_provider.dart';
 // **************************************************************************
 
 String _$canvasStateProviderHash() =>
-    r'dbd27bf82a2136fdce555ecb6764fd57e0ed67e7';
+    r'2fae56512e862380bb5e9a3cdc5fa087474cbc4f';
 
 /// See also [CanvasStateProvider].
 @ProviderFor(CanvasStateProvider)

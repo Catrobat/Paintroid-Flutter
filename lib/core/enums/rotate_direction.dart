@@ -1,0 +1,1 @@
+enum RotateDirection { rotateLeft, rotateRight }

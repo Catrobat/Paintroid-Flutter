@@ -15,14 +15,27 @@ CatrobatImage _$CatrobatImageFromJson(Map<String, dynamic> json) =>
       json['backgroundImage'] as String,
       version: (json['version'] as num?)?.toInt(),
       magicValue: json['magicValue'] as String? ?? 'CATROBAT',
+      baseWidth: (json['baseWidth'] as num?)?.toInt(),
+      baseHeight: (json['baseHeight'] as num?)?.toInt(),
     );
 
-Map<String, dynamic> _$CatrobatImageToJson(CatrobatImage instance) =>
-    <String, dynamic>{
-      'magicValue': instance.magicValue,
-      'version': instance.version,
-      'width': instance.width,
-      'height': instance.height,
-      'commands': instance.commands.toList(),
-      'backgroundImage': instance.backgroundImage,
-    };
+Map<String, dynamic> _$CatrobatImageToJson(CatrobatImage instance) {
+  final val = <String, dynamic>{
+    'magicValue': instance.magicValue,
+    'version': instance.version,
+    'width': instance.width,
+    'height': instance.height,
+  };
+
+  void writeNotNull(String key, dynamic value) {
+    if (value != null) {
+      val[key] = value;
+    }
+  }
+
+  writeNotNull('baseWidth', instance.baseWidth);
+  writeNotNull('baseHeight', instance.baseHeight);
+  val['commands'] = instance.commands.toList();
+  val['backgroundImage'] = instance.backgroundImage;
+  return val;
+}

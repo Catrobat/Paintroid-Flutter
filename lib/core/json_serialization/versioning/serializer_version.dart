@@ -13,6 +13,10 @@ class SerializerVersion {
   static const int IMPORT_COMMAND_VERSION = Version.v1;
   static const int DELETE_REGION_COMMAND_VERSION = Version.v1;
   static const int COLOR_CHANGED_COMMAND_VERSION = Version.v1;
+  static const int CROP_COMMAND_VERSION = Version.v1;
+  static const int RESIZE_COMMAND_VERSION = Version.v1;
+  static const int ROTATE_COMMAND_VERSION = Version.v1;
+  static const int FLIP_COMMAND_VERSION = Version.v1;
 }
 
 class Version {
@@ -39,4 +43,8 @@ class SerializerType {
   static const String IMPORT_COMMAND = 'ImportCommand';
   static const String DELETE_REGION_COMMAND = 'DeleteRegionCommand';
   static const String COLOR_CHANGED_COMMAND = 'ColorChangedCommand';
+  static const String CROP_COMMAND = 'CropCommand';
+  static const String RESIZE_COMMAND = 'ResizeCommand';
+  static const String ROTATE_COMMAND = 'RotateCommand';
+  static const String FLIP_COMMAND = 'FlipCommand';
 }

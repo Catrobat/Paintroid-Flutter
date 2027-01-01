@@ -26,6 +26,14 @@ abstract class IVersionStrategy {
   int getDeleteRegionCommandVersion();
 
   int getColorChangedCommandVersion();
+
+  int getCropCommandVersion();
+
+  int getResizeCommandVersion();
+
+  int getRotateCommandVersion();
+
+  int getFlipCommandVersion();
 }
 
 class ProductionVersionStrategy implements IVersionStrategy {
@@ -74,6 +82,18 @@ class ProductionVersionStrategy implements IVersionStrategy {
   @override
   int getColorChangedCommandVersion() =>
       SerializerVersion.COLOR_CHANGED_COMMAND_VERSION;
+
+  @override
+  int getCropCommandVersion() => SerializerVersion.CROP_COMMAND_VERSION;
+
+  @override
+  int getResizeCommandVersion() => SerializerVersion.RESIZE_COMMAND_VERSION;
+
+  @override
+  int getRotateCommandVersion() => SerializerVersion.ROTATE_COMMAND_VERSION;
+
+  @override
+  int getFlipCommandVersion() => SerializerVersion.FLIP_COMMAND_VERSION;
 }
 
 class VersionStrategyManager {
