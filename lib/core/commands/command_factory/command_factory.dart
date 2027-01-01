@@ -176,6 +176,7 @@ class CommandFactory {
     double minSize,
     double canvasWidth,
     double canvasHeight, {
+    ui.Image? runtimeImage,
     ui.Picture? runtimePicture,
   }) =>
       SmudgeCommand(
@@ -187,6 +188,7 @@ class CommandFactory {
         minSize,
         canvasWidth,
         canvasHeight,
+        runtimeImage: runtimeImage,
         runtimePicture: runtimePicture,
       );
 }

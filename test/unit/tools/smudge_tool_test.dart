@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
 import 'package:paintroid/core/commands/command_factory/command_factory.dart';
@@ -185,6 +186,59 @@ void main() {
       sut.onRedo();
       expect(commandManager.undoStack.length, 1);
       expect(commandManager.redoStack, isEmpty);
+    });
+
+    test('One-pixel patch picks up touched fractional pixel accurately', () {
+      final bytes = Uint8List(20 * 20 * 4);
+      final idx = (10 * 20 + 10) * 4;
+      bytes[idx] = 255;
+      bytes[idx + 1] = 40;
+      bytes[idx + 2] = 20;
+      bytes[idx + 3] = 255;
+      setCanvasSnapshot(bytes, size: const Size(20, 20));
+
+      final paint = Paint()
+        ..strokeWidth = 1.0
+        ..strokeCap = StrokeCap.round;
+
+      // Touch fractional point inside pixel (10, 10)
+      sut.onDown(const Offset(10.2, 10.8), paint);
+
+      expect(commandManager.undoStack.length, 1);
+      final command = commandManager.undoStack.first as SmudgeCommand;
+      final decoded = img.decodePng(command.imageData)!;
+      expect(decoded.width, 1);
+      expect(decoded.height, 1);
+      final pixel = decoded.getPixel(0, 0);
+      expect(img.getRed(pixel), 255);
+      expect(img.getGreen(pixel), 40);
+      expect(img.getBlue(pixel), 20);
+      expect(img.getAlpha(pixel), 255);
+    });
+
+    test('Partially transparent pixels preserve straight RGB values in PNG', () {
+      final bytes = Uint8List(20 * 20 * 4);
+      for (int i = 0; i < 20 * 20; i++) {
+        final offset = i * 4;
+        bytes[offset] = 200;
+        bytes[offset + 1] = 100;
+        bytes[offset + 2] = 50;
+        bytes[offset + 3] = 128;
+      }
+      setCanvasSnapshot(bytes, size: const Size(20, 20));
+
+      final paint = Paint()
+        ..strokeWidth = 4.0
+        ..strokeCap = StrokeCap.square;
+
+      sut.onDown(const Offset(10, 10), paint);
+      final command = commandManager.undoStack.single as SmudgeCommand;
+      final decoded = img.decodePng(command.imageData)!;
+      final pixel = decoded.getPixel(1, 1);
+      expect(img.getRed(pixel), 200);
+      expect(img.getGreen(pixel), 100);
+      expect(img.getBlue(pixel), 50);
+      expect(img.getAlpha(pixel), 128);
     });
   });
 }

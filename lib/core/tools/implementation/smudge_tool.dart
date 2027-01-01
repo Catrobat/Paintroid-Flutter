@@ -81,6 +81,12 @@ class SmudgeTool extends Tool {
       patchSize: patchSize,
       strokeCap: paint.strokeCap,
     );
+    final ui.Image runtimeImage;
+    try {
+      runtimeImage = picture.toImageSync(patchSize, patchSize);
+    } finally {
+      picture.dispose();
+    }
 
     final options = optionsStateProvider.currentState;
     final double computedMaxPressure =
@@ -97,7 +103,7 @@ class SmudgeTool extends Tool {
       minSize,
       canvasState.size.width,
       canvasState.size.height,
-      runtimePicture: picture,
+      runtimeImage: runtimeImage,
     );
 
     _currentCommand = command;
@@ -175,6 +181,17 @@ class SmudgeTool extends Tool {
     }
   }
 
+  ({int startX, int startY}) _patchOrigin(ui.Offset center, int patchSize) {
+    final double halfSize = patchSize / 2.0;
+    final int startX = patchSize.isOdd
+        ? center.dx.floor() - (patchSize ~/ 2)
+        : (center.dx - halfSize).round();
+    final int startY = patchSize.isOdd
+        ? center.dy.floor() - (patchSize ~/ 2)
+        : (center.dy - halfSize).round();
+    return (startX: startX, startY: startY);
+  }
+
   Uint8List? _extractMaskedPatch({
     required Uint8List snapshotBytes,
     required int canvasWidth,
@@ -186,8 +203,9 @@ class SmudgeTool extends Tool {
     final Uint8List patch = Uint8List(patchSize * patchSize * 4);
     final double halfSize = patchSize / 2.0;
     final double radiusSquared = halfSize * halfSize;
-    final int startX = (center.dx - halfSize).floor();
-    final int startY = (center.dy - halfSize).floor();
+    final origin = _patchOrigin(center, patchSize);
+    final int startX = origin.startX;
+    final int startY = origin.startY;
     final bool isRound = strokeCap == ui.StrokeCap.round;
 
     bool hasOpaquePixel = false;
@@ -236,7 +254,7 @@ class SmudgeTool extends Tool {
   }) {
     final recorder = graphicFactory.createPictureRecorder();
     final canvas = graphicFactory.createCanvasWithRecorder(recorder);
-    final double halfSize = patchSize / 2.0;
+    final origin = _patchOrigin(center, patchSize);
 
     if (strokeCap == ui.StrokeCap.round) {
       canvas.clipPath(
@@ -256,7 +274,10 @@ class SmudgeTool extends Tool {
 
     if (hasImages) {
       canvas.save();
-      canvas.translate(-(center.dx - halfSize), -(center.dy - halfSize));
+      canvas.translate(
+        -origin.startX.toDouble(),
+        -origin.startY.toDouble(),
+      );
       final bounds = ui.Rect.fromLTWH(
         0,
         0,
@@ -273,7 +294,11 @@ class SmudgeTool extends Tool {
         );
       }
       if (canvasState.cachedImage != null) {
-        canvas.drawImage(canvasState.cachedImage!, ui.Offset.zero, ui.Paint());
+        canvas.drawImage(
+          canvasState.cachedImage!,
+          ui.Offset.zero,
+          ui.Paint()..filterQuality = ui.FilterQuality.none,
+        );
       }
       canvas.restore();
     } else {

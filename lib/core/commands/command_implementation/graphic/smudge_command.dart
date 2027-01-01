@@ -50,8 +50,10 @@ class SmudgeCommand extends GraphicCommand with LoggableMixin {
     this.canvasHeight, {
     int? version,
     this.type = SerializerType.SMUDGE_COMMAND,
+    ui.Image? runtimeImage,
     ui.Picture? runtimePicture,
-  })  : _runtimePicture = runtimePicture,
+  })  : _runtimeImage = runtimeImage,
+        _runtimePicture = runtimePicture,
         version = version ??
             VersionStrategyManager.strategy.getSmudgeCommandVersion();
 
@@ -73,10 +75,17 @@ class SmudgeCommand extends GraphicCommand with LoggableMixin {
 
   @override
   void call(ui.Canvas canvas) {
-    if (points.isEmpty || (_runtimeImage == null && _runtimePicture == null)) {
+    if (points.isEmpty || canvasWidth <= 0 || canvasHeight <= 0 || maxSize <= 0) {
       return;
     }
-    if (canvasWidth <= 0 || canvasHeight <= 0 || maxSize <= 0) {
+
+    if (_runtimeImage == null && _runtimePicture != null) {
+      final int patchSize = maxSize.round().clamp(1, 100);
+      _runtimeImage = _runtimePicture!.toImageSync(patchSize, patchSize);
+    }
+
+    final ui.Image? image = _runtimeImage;
+    if (image == null) {
       return;
     }
 
@@ -86,6 +95,12 @@ class SmudgeCommand extends GraphicCommand with LoggableMixin {
     final int count = points.length;
     final double sizeStep =
         count > 1 ? (maxSize - minSize) / (count - 1) : 0.0;
+    final src = ui.Rect.fromLTWH(
+      0,
+      0,
+      image.width.toDouble(),
+      image.height.toDouble(),
+    );
     double cumulativeAlpha = 1.0;
 
     for (int i = 0; i < count; i++) {
@@ -104,29 +119,10 @@ class SmudgeCommand extends GraphicCommand with LoggableMixin {
         height: currentSize,
       );
 
-      if (_runtimeImage != null) {
-        final src = ui.Rect.fromLTWH(
-          0,
-          0,
-          _runtimeImage!.width.toDouble(),
-          _runtimeImage!.height.toDouble(),
-        );
-        final stampPaint = ui.Paint()
-          ..color = ui.Color.fromRGBO(255, 255, 255, cumulativeAlpha)
-          ..filterQuality = ui.FilterQuality.low;
-        canvas.drawImageRect(_runtimeImage!, src, dst, stampPaint);
-      } else if (_runtimePicture != null) {
-        final double scale = currentSize / maxSize.round().clamp(1, 100);
-        canvas.saveLayer(
-          dst,
-          ui.Paint()
-            ..color = ui.Color.fromRGBO(255, 255, 255, cumulativeAlpha),
-        );
-        canvas.translate(dst.left, dst.top);
-        canvas.scale(scale, scale);
-        canvas.drawPicture(_runtimePicture!);
-        canvas.restore();
-      }
+      final stampPaint = ui.Paint()
+        ..color = ui.Color.fromRGBO(255, 255, 255, cumulativeAlpha)
+        ..filterQuality = ui.FilterQuality.none;
+      canvas.drawImageRect(image, src, dst, stampPaint);
     }
 
     canvas.restore();

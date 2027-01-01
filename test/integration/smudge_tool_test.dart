@@ -210,5 +210,93 @@ void main() {
       expect(smearedAfterReopen.toARGB32(),
           equals(smearedBeforeSave.toARGB32()));
     });
+
+    testWidgets(
+        'partially transparent smudge strokes save and reopen with matching pixels',
+        (WidgetTester tester) async {
+      UIInteraction.initialize(tester);
+      await tester.pumpWidget(sut);
+      await UIInteraction.createNewImage();
+
+      UIInteraction.setColor(const Color(0x80FF0000));
+      UIInteraction.setStrokeWidth(40);
+      await UIInteraction.selectTool(ToolData.BRUSH.name);
+      await UIInteraction.tapAt(CanvasPosition.center);
+
+      await UIInteraction.selectTool(ToolData.SMUDGE.name);
+      final container =
+          ProviderScope.containerOf(tester.element(find.byType(App)));
+      container.read(smudgeToolOptionsStateProvider.notifier).setPressure(95);
+
+      await UIInteraction.dragFromTo(
+        CanvasPosition.center,
+        CanvasPosition.halfCenterRight,
+        steps: 15,
+      );
+
+      final smearedBeforeSave = await UIInteraction.getDrawnPixelColor(
+        CanvasPosition.centerX + 35,
+        CanvasPosition.centerY,
+      );
+      expect(smearedBeforeSave.a, greaterThan(0));
+      expect(smearedBeforeSave.a, lessThan(1.0));
+
+      final commands = container.read(commandManagerProvider).undoStack;
+      final savedImage = CatrobatImage(commands, 600, 600, '');
+      final reopened = CatrobatImage.fromBytes(savedImage.toBytes());
+
+      await container
+          .read(canvasStateProvider.notifier)
+          .resetCanvasWithNewCommands(reopened.commands);
+      await tester.pumpAndSettle();
+
+      final smearedAfterReopen = await UIInteraction.getDrawnPixelColor(
+        CanvasPosition.centerX + 35,
+        CanvasPosition.centerY,
+      );
+      expect(smearedAfterReopen.toARGB32(),
+          equals(smearedBeforeSave.toARGB32()));
+    });
+
+    testWidgets(
+        'consecutive stroke starting immediately while caching buffers and samples prior stroke',
+        (WidgetTester tester) async {
+      UIInteraction.initialize(tester);
+      await tester.pumpWidget(sut);
+      await UIInteraction.createNewImage();
+
+      UIInteraction.setColor(redColor);
+      UIInteraction.setStrokeWidth(40);
+      await UIInteraction.selectTool(ToolData.BRUSH.name);
+      await UIInteraction.tapAt(CanvasPosition.center);
+
+      await UIInteraction.selectTool(ToolData.SMUDGE.name);
+      final container =
+          ProviderScope.containerOf(tester.element(find.byType(App)));
+      container.read(smudgeToolOptionsStateProvider.notifier).setPressure(95);
+
+      // Start first smudge stroke without waiting for pumpAndSettle after up
+      final g1 = await tester.startGesture(CanvasPosition.center);
+      await tester.pump(const Duration(milliseconds: 16));
+      await g1.moveTo(CanvasPosition.halfCenterRight);
+      await tester.pump(const Duration(milliseconds: 16));
+      await g1.up();
+      await tester.pump();
+
+      // Immediately start second smudge stroke from where the first smeared, while caching may be active
+      final midRight = Offset.lerp(
+        CanvasPosition.center,
+        CanvasPosition.halfCenterRight,
+        0.5,
+      )!;
+      final g2 = await tester.startGesture(midRight);
+      await tester.pump(const Duration(milliseconds: 16));
+      await g2.moveTo(CanvasPosition.halfCenterRight);
+      await tester.pump(const Duration(milliseconds: 16));
+      await g2.up();
+      await tester.pumpAndSettle();
+
+      expect(UIInteraction.getUndoStackLength(), 3);
+    });
   });
 }

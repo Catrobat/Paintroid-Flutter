@@ -5,6 +5,7 @@ import 'dart:ui';
 import 'package:flutter/painting.dart';
 import 'package:flutter/widgets.dart' as widgets;
 import 'package:paintroid/core/commands/command_implementation/command.dart';
+import 'package:paintroid/core/commands/command_implementation/graphic/graphic_command.dart';
 import 'package:paintroid/core/commands/command_manager/command_manager_provider.dart';
 import 'package:paintroid/core/commands/graphic_factory/graphic_factory_provider.dart';
 import 'package:paintroid/core/models/loggable_mixin.dart';
@@ -20,6 +21,11 @@ part 'canvas_state_provider.g.dart';
 @Riverpod(keepAlive: true)
 class CanvasStateProvider extends _$CanvasStateProvider with LoggableMixin {
   Size initialCanvasSize = Size.zero;
+  int _snapshotRevision = 0;
+  int _activeCacheTasks = 0;
+  Future<void> _cacheQueue = Future<void>.value();
+
+  Future<void> get pendingCacheUpdate => _cacheQueue;
 
   void requestResetView() =>
       state = state.copyWith(resetViewSignal: state.resetViewSignal + 1);
@@ -43,18 +49,23 @@ class CanvasStateProvider extends _$CanvasStateProvider with LoggableMixin {
   CanvasStateData get currentState => state;
 
   void setBackgroundImage(Image image) {
+    final int rev = ++_snapshotRevision;
     state = state.copyWith(
       backgroundImage: image,
+      snapshotRgbaBytes: null,
       size: Size(image.width.toDouble(), image.height.toDouble()),
     );
-    unawaited(_refreshSnapshotBytes());
+    unawaited(_refreshSnapshotBytes(rev));
   }
 
-  void clearBackgroundImageAndResetDimensions() => state = state.copyWith(
-        backgroundImage: null,
-        snapshotRgbaBytes: null,
-        size: initialCanvasSize,
-      );
+  void clearBackgroundImageAndResetDimensions() {
+    _snapshotRevision++;
+    state = state.copyWith(
+      backgroundImage: null,
+      snapshotRgbaBytes: null,
+      size: initialCanvasSize,
+    );
+  }
 
   Future<Uint8List?> _captureSnapshotRgbaBytes({
     required Image? cachedImage,
@@ -68,12 +79,12 @@ class CanvasStateProvider extends _$CanvasStateProvider with LoggableMixin {
 
     if (backgroundImage == null && cachedImage != null) {
       final byteData =
-          await cachedImage.toByteData(format: ImageByteFormat.rawRgba);
+          await cachedImage.toByteData(format: ImageByteFormat.rawStraightRgba);
       return byteData?.buffer.asUint8List();
     }
     if (backgroundImage != null && cachedImage == null) {
-      final byteData =
-          await backgroundImage.toByteData(format: ImageByteFormat.rawRgba);
+      final byteData = await backgroundImage.toByteData(
+          format: ImageByteFormat.rawStraightRgba);
       return byteData?.buffer.asUint8List();
     }
 
@@ -93,53 +104,90 @@ class CanvasStateProvider extends _$CanvasStateProvider with LoggableMixin {
       canvas.drawImage(cachedImage, Offset.zero, Paint());
     }
     final picture = recorder.endRecording();
-    final combined = await picture.toImage(width, height);
-    final byteData =
-        await combined.toByteData(format: ImageByteFormat.rawRgba);
-    return byteData?.buffer.asUint8List();
+    Image? combined;
+    try {
+      combined = await picture.toImage(width, height);
+      final byteData =
+          await combined.toByteData(format: ImageByteFormat.rawStraightRgba);
+      return byteData?.buffer.asUint8List();
+    } finally {
+      combined?.dispose();
+      picture.dispose();
+    }
   }
 
-  Future<void> _refreshSnapshotBytes() async {
+  Future<void> _refreshSnapshotBytes(int revision) async {
     final snapshotBytes = await _captureSnapshotRgbaBytes(
       cachedImage: state.cachedImage,
       backgroundImage: state.backgroundImage,
       size: state.size,
     );
-    state = state.copyWith(snapshotRgbaBytes: snapshotBytes);
+    if (revision == _snapshotRevision) {
+      state = state.copyWith(snapshotRgbaBytes: snapshotBytes);
+    }
   }
 
-  Future<void> updateCachedImage() async {
-    state = state.copyWith(isCachingCommand: true);
-    final recorder = state.graphicFactory.createPictureRecorder();
-    final canvas = state.graphicFactory.createCanvasWithRecorder(recorder);
-    final size = state.size;
-    final bounds = Rect.fromLTWH(0, 0, size.width, size.height);
-    if (state.cachedImage != null) {
-      paintImage(
-        canvas: canvas,
-        rect: bounds,
-        image: state.cachedImage!,
-        fit: BoxFit.fill,
-        filterQuality: FilterQuality.none,
-      );
-    }
-    canvas.clipRect(bounds);
-    state.commandManager.executeLastCommand(canvas);
-    final picture = recorder.endRecording();
-    final img = await picture.toImage(size.width.toInt(), size.height.toInt());
-    final snapshotBytes = await _captureSnapshotRgbaBytes(
-      cachedImage: img,
-      backgroundImage: state.backgroundImage,
-      size: size,
-    );
-    state = state.copyWith(
-      cachedImage: img,
-      snapshotRgbaBytes: snapshotBytes,
-      isCachingCommand: false,
-    );
+  Future<void> _enqueueCacheTask(Future<void> Function() task) {
+    final next = _cacheQueue.then((_) => task(), onError: (_) => task());
+    _cacheQueue = next.catchError((_) {});
+    return next;
+  }
+
+  Future<void> updateCachedImage() {
+    final int rev = ++_snapshotRevision;
+    _activeCacheTasks++;
+    final Command? commandToExecute = state.commandManager.undoStack.isNotEmpty
+        ? state.commandManager.undoStack.last
+        : null;
+    return _enqueueCacheTask(() async {
+      state = state.copyWith(isCachingCommand: true);
+      try {
+        final recorder = state.graphicFactory.createPictureRecorder();
+        final canvas = state.graphicFactory.createCanvasWithRecorder(recorder);
+        final size = state.size;
+        final bounds = Rect.fromLTWH(0, 0, size.width, size.height);
+        if (state.cachedImage != null) {
+          paintImage(
+            canvas: canvas,
+            rect: bounds,
+            image: state.cachedImage!,
+            fit: BoxFit.fill,
+            filterQuality: FilterQuality.none,
+          );
+        }
+        canvas.clipRect(bounds);
+        if (commandToExecute is GraphicCommand) {
+          commandToExecute.call(canvas);
+        }
+        final picture = recorder.endRecording();
+        final Image img;
+        try {
+          img = await picture.toImage(size.width.toInt(), size.height.toInt());
+        } finally {
+          picture.dispose();
+        }
+        // Publish cachedImage immediately while keeping isCachingCommand true
+        // until the straight-RGBA snapshot readback finishes.
+        state = state.copyWith(cachedImage: img);
+        final snapshotBytes = await _captureSnapshotRgbaBytes(
+          cachedImage: img,
+          backgroundImage: state.backgroundImage,
+          size: size,
+        );
+        if (rev == _snapshotRevision) {
+          state = state.copyWith(snapshotRgbaBytes: snapshotBytes);
+        }
+      } finally {
+        _activeCacheTasks--;
+        if (_activeCacheTasks == 0) {
+          state = state.copyWith(isCachingCommand: false);
+        }
+      }
+    });
   }
 
   Future<void> resetCanvasWithNewCommands(Iterable<Command> commands) async {
+    final int rev = ++_snapshotRevision;
     final List<Command> preparedCommands = [];
     for (final command in commands) {
       try {
@@ -170,7 +218,7 @@ class CanvasStateProvider extends _$CanvasStateProvider with LoggableMixin {
         isCachingCommand: false,
       );
       if (state.backgroundImage != null) {
-        await _refreshSnapshotBytes();
+        await _refreshSnapshotBytes(rev);
       }
     } else {
       await _executeAllCommandsOnCanvas();
@@ -181,24 +229,39 @@ class CanvasStateProvider extends _$CanvasStateProvider with LoggableMixin {
     await _executeAllCommandsOnCanvas();
   }
 
-  Future<void> _executeAllCommandsOnCanvas() async {
-    state = state.copyWith(isCachingCommand: true);
-    final recorder = state.graphicFactory.createPictureRecorder();
-    final canvas = state.graphicFactory.createCanvasWithRecorder(recorder);
-    final size = state.size;
-    canvas.clipRect(Rect.fromLTWH(0, 0, size.width, size.height));
-    state.commandManager.executeAllCommands(canvas);
-    final picture = recorder.endRecording();
-    final img = await picture.toImage(size.width.toInt(), size.height.toInt());
-    final snapshotBytes = await _captureSnapshotRgbaBytes(
-      cachedImage: img,
-      backgroundImage: state.backgroundImage,
-      size: size,
-    );
-    state = state.copyWith(
-      cachedImage: img,
-      snapshotRgbaBytes: snapshotBytes,
-      isCachingCommand: false,
-    );
+  Future<void> _executeAllCommandsOnCanvas() {
+    final int rev = ++_snapshotRevision;
+    _activeCacheTasks++;
+    return _enqueueCacheTask(() async {
+      state = state.copyWith(isCachingCommand: true);
+      try {
+        final recorder = state.graphicFactory.createPictureRecorder();
+        final canvas = state.graphicFactory.createCanvasWithRecorder(recorder);
+        final size = state.size;
+        canvas.clipRect(Rect.fromLTWH(0, 0, size.width, size.height));
+        state.commandManager.executeAllCommands(canvas);
+        final picture = recorder.endRecording();
+        final Image img;
+        try {
+          img = await picture.toImage(size.width.toInt(), size.height.toInt());
+        } finally {
+          picture.dispose();
+        }
+        state = state.copyWith(cachedImage: img);
+        final snapshotBytes = await _captureSnapshotRgbaBytes(
+          cachedImage: img,
+          backgroundImage: state.backgroundImage,
+          size: size,
+        );
+        if (rev == _snapshotRevision) {
+          state = state.copyWith(snapshotRgbaBytes: snapshotBytes);
+        }
+      } finally {
+        _activeCacheTasks--;
+        if (_activeCacheTasks == 0) {
+          state = state.copyWith(isCachingCommand: false);
+        }
+      }
+    });
   }
 }

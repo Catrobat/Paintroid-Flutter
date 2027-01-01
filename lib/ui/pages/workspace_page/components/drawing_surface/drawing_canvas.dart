@@ -19,6 +19,14 @@ class DrawingCanvas extends ConsumerStatefulWidget {
   ConsumerState<DrawingCanvas> createState() => _DrawingCanvasState();
 }
 
+class _BufferedStroke {
+  final Offset downPoint;
+  final List<Offset> dragPoints = [];
+  Offset? upPoint;
+
+  _BufferedStroke(this.downPoint);
+}
+
 class _DrawingCanvasState extends ConsumerState<DrawingCanvas> {
   late final _toolBoxStateNotifier = ref.read(toolBoxStateProvider.notifier);
   late final _canvasStateNotifier = ref.read(canvasStateProvider.notifier);
@@ -30,6 +38,9 @@ class _DrawingCanvasState extends ConsumerState<DrawingCanvas> {
   var _isZooming = false;
   var _wasZooming = false;
   Offset _lastPointerUpPosition = Offset.zero;
+  bool _isCachingInProgress = false;
+  bool _isBufferingStroke = false;
+  final List<_BufferedStroke> _bufferedStrokes = [];
 
   void _resetCanvasScale({bool fitToScreen = false}) =>
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -53,7 +64,59 @@ class _DrawingCanvasState extends ConsumerState<DrawingCanvas> {
     _pointersOnScreen++;
     if (_pointersOnScreen >= 2) {
       _isZooming = true;
+      _clearBufferedStroke();
       _toolBoxStateNotifier.didSwitchToZooming();
+    }
+  }
+
+  void _clearBufferedStroke() {
+    _isBufferingStroke = false;
+    _bufferedStrokes.clear();
+  }
+
+  void _trackCacheUpdate(Future<void> cacheFuture) {
+    if (_isCachingInProgress) return;
+    _isCachingInProgress = true;
+    cacheFuture.whenComplete(() {
+      if (!mounted) return;
+      _isCachingInProgress = false;
+      while (_bufferedStrokes.isNotEmpty && !_isCachingInProgress) {
+        final nextStroke = _bufferedStrokes.removeAt(0);
+        _toolBoxStateNotifier.didTapDown(nextStroke.downPoint);
+        for (final dragPoint in nextStroke.dragPoints) {
+          _toolBoxStateNotifier.didDrag(dragPoint);
+        }
+        ref.read(canvasPainterProvider.notifier).repaint();
+
+        if (nextStroke.upPoint != null) {
+          _finalizeStroke(nextStroke.upPoint!);
+        } else {
+          _isBufferingStroke = false;
+          break;
+        }
+      }
+      if (_bufferedStrokes.isEmpty && !_isCachingInProgress) {
+        _isBufferingStroke = false;
+      }
+    });
+  }
+
+  void _finalizeStroke(Offset canvasUpPoint) {
+    _toolBoxStateNotifier.didTapUp(canvasUpPoint);
+    ref.read(canvasPainterProvider.notifier).repaint();
+    final currentTool = ref.read(toolBoxStateProvider).currentTool;
+    switch (currentTool.type) {
+      case ToolType.LINE:
+        _trackCacheUpdate(_canvasStateNotifier.resetCanvasWithExistingCommands());
+        break;
+      case ToolType.SMUDGE:
+        if ((currentTool as SmudgeTool).consumeHasActiveStroke()) {
+          _trackCacheUpdate(_canvasStateNotifier.updateCachedImage());
+        }
+        break;
+      default:
+        _trackCacheUpdate(_canvasStateNotifier.updateCachedImage());
+        break;
     }
   }
 
@@ -81,7 +144,17 @@ class _DrawingCanvasState extends ConsumerState<DrawingCanvas> {
     if (!_isZooming) {
       if (details.pointerCount == 1) {
         _focalPointNotifier.value = details.localFocalPoint;
-        _toolBoxStateNotifier.didTapDown(_globalToCanvas(details.focalPoint));
+        final canvasPoint = _globalToCanvas(details.focalPoint);
+        if (_isCachingInProgress ||
+            ref.read(canvasStateProvider).isCachingCommand) {
+          _isBufferingStroke = true;
+          _bufferedStrokes.add(_BufferedStroke(canvasPoint));
+          if (!_isCachingInProgress) {
+            _trackCacheUpdate(_canvasStateNotifier.pendingCacheUpdate);
+          }
+          return;
+        }
+        _toolBoxStateNotifier.didTapDown(canvasPoint);
       }
     }
   }
@@ -90,7 +163,12 @@ class _DrawingCanvasState extends ConsumerState<DrawingCanvas> {
     if (!_isZooming) {
       if (details.pointerCount == 1) {
         _focalPointNotifier.value = details.localFocalPoint;
-        _toolBoxStateNotifier.didDrag(_globalToCanvas(details.focalPoint));
+        final canvasPoint = _globalToCanvas(details.focalPoint);
+        if (_isBufferingStroke && _bufferedStrokes.isNotEmpty) {
+          _bufferedStrokes.last.dragPoints.add(canvasPoint);
+          return;
+        }
+        _toolBoxStateNotifier.didDrag(canvasPoint);
         ref.read(canvasPainterProvider.notifier).repaint();
       }
     }
@@ -102,22 +180,12 @@ class _DrawingCanvasState extends ConsumerState<DrawingCanvas> {
       return;
     }
     if (!_isZooming) {
-      _toolBoxStateNotifier.didTapUp(_globalToCanvas(_lastPointerUpPosition));
-      ref.read(canvasPainterProvider.notifier).repaint();
-      final currentTool = ref.read(toolBoxStateProvider).currentTool;
-      switch (currentTool.type) {
-        case ToolType.LINE:
-          _canvasStateNotifier.resetCanvasWithExistingCommands();
-          break;
-        case ToolType.SMUDGE:
-          if ((currentTool as SmudgeTool).consumeHasActiveStroke()) {
-            _canvasStateNotifier.updateCachedImage();
-          }
-          break;
-        default:
-          _canvasStateNotifier.updateCachedImage();
-          break;
+      final canvasUpPoint = _globalToCanvas(_lastPointerUpPosition);
+      if (_isBufferingStroke && _bufferedStrokes.isNotEmpty) {
+        _bufferedStrokes.last.upPoint = canvasUpPoint;
+        return;
       }
+      _finalizeStroke(canvasUpPoint);
     }
   }
 
