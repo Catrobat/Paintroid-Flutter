@@ -254,6 +254,9 @@ void main() {
       when(dao.getProjects()).thenAnswer((_) => Future.value([]));
       when(fileService.checkIfFileExistsInApplicationDirectory(projectName))
           .thenAnswer((_) => Future.value(false));
+      when(fileService.checkIfFileExistsInApplicationDirectory(
+              'project1.catrobat-image'))
+          .thenAnswer((_) => Future.value(false));
       when(imageService.getProjectPreview(filePath))
           .thenReturn(Result.ok(testFile.readAsBytesSync()));
 
@@ -644,6 +647,9 @@ void main() {
           .thenAnswer((_) => Future.value([createProject(projectName)]));
       when(fileService.checkIfFileExistsInApplicationDirectory(projectName))
           .thenAnswer((_) => Future.value(true));
+      when(fileService.checkIfFileExistsInApplicationDirectory(
+              'project1.catrobat-image'))
+          .thenAnswer((_) => Future.value(false));
       when(imageService.getProjectPreview(filePath))
           .thenReturn(Result.ok(testFile.readAsBytesSync()));
 
@@ -961,10 +967,18 @@ void main() {
 
   Future<String?> openSaveProjectAndReadField(
     WidgetTester tester,
-    List<Project> existingProjects,
-  ) async {
+    List<Project> existingProjects, {
+    Set<String> existingFiles = const <String>{},
+  }) async {
     when(database.projectDAO).thenReturn(dao);
     when(dao.getProjects()).thenAnswer((_) async => existingProjects);
+    when(
+      (fileService as MockIFileService)
+          .checkIfFileExistsInApplicationDirectory(any),
+    ).thenAnswer(
+      (invocation) async => existingFiles
+          .contains(invocation.positionalArguments.single as String),
+    );
     when(imageService.getProjectPreview(filePath))
         .thenReturn(Result.ok(testFile.readAsBytesSync()));
 
@@ -1014,6 +1028,27 @@ void main() {
         await openSaveProjectAndReadField(
           tester,
           [createProject('project1'), createProject('project3')],
+        ),
+        'project2',
+      );
+    },
+  );
+
+  testWidgets(
+    'Should pre-fill project2 when a renamed project still uses project1.catrobat-image',
+    (tester) async {
+      final renamedProject = Project(
+        name: 'My cat',
+        path: '/tmp/project1.catrobat-image',
+        imagePreviewPath: filePath,
+        lastModified: date,
+        creationDate: date,
+      );
+      expect(
+        await openSaveProjectAndReadField(
+          tester,
+          [renamedProject],
+          existingFiles: const {'project1.catrobat-image'},
         ),
         'project2',
       );

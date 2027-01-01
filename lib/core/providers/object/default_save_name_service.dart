@@ -2,7 +2,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:paintroid/core/database/project_database.dart';
+import 'package:paintroid/core/enums/image_format.dart';
 import 'package:paintroid/core/models/loggable_mixin.dart';
+import 'package:paintroid/core/providers/object/file_service.dart';
 import 'package:paintroid/core/utils/default_name_generator.dart';
 
 class DefaultSaveNameService with LoggableMixin {
@@ -15,28 +17,58 @@ class DefaultSaveNameService with LoggableMixin {
         return DefaultSaveNameService(
           loadDatabase: () => ref.read(ProjectDatabase.provider.future),
           loadPreferences: SharedPreferences.getInstance,
+          checkProjectFileExists: (fileName) => ref
+              .read(IFileService.provider)
+              .checkIfFileExistsInApplicationDirectory(fileName),
         );
       });
 
+  static final RegExp _pathSeparatorPattern = RegExp(r'[/\\]');
+
   final Future<ProjectDatabase> Function() _loadDatabase;
   final Future<SharedPreferences> Function() _loadPreferences;
+  final Future<bool> Function(String fileName) _checkProjectFileExists;
 
   DefaultSaveNameService({
     required Future<ProjectDatabase> Function() loadDatabase,
     required Future<SharedPreferences> Function() loadPreferences,
+    required Future<bool> Function(String fileName) checkProjectFileExists,
   }) : _loadDatabase = loadDatabase,
-       _loadPreferences = loadPreferences;
+       _loadPreferences = loadPreferences,
+       _checkProjectFileExists = checkProjectFileExists;
 
   Future<String> nextProjectName() async {
     try {
       final db = await _loadDatabase();
       final projects = await db.projectDAO.getProjects();
-      return generateNextAvailableName(
+      final existingNames = <String>[];
+      for (final project in projects) {
+        existingNames.add(project.name);
+        final fileStem = _extractProjectFileStem(project.path);
+        if (fileStem != null) {
+          existingNames.add(fileStem);
+        }
+      }
+      final usedNumbers = collectUsedNumbers(
         prefix: projectPrefix,
-        existingNames: projects.map((project) => project.name),
+        existingNames: existingNames,
       );
+
+      var next = 1;
+      while (true) {
+        if (!usedNumbers.contains(next)) {
+          final candidate = '$projectPrefix$next';
+          final exists = await _checkProjectFileExists(
+            '$candidate.${ImageFormat.catrobatImage.extension}',
+          );
+          if (!exists) {
+            return candidate;
+          }
+        }
+        next++;
+      }
     } catch (err, stacktrace) {
-      logger.warning('Could not read projects from database', err, stacktrace);
+      logger.warning('Could not determine next project name', err, stacktrace);
       return '';
     }
   }
@@ -83,5 +115,14 @@ class DefaultSaveNameService with LoggableMixin {
       logger.warning('Could not read saved image names', err, stacktrace);
       return null;
     }
+  }
+
+  String? _extractProjectFileStem(String path) {
+    final fileName = path.split(_pathSeparatorPattern).last.trim();
+    final suffix = '.${ImageFormat.catrobatImage.extension}';
+    if (!fileName.toLowerCase().endsWith(suffix)) {
+      return null;
+    }
+    return fileName.substring(0, fileName.length - suffix.length);
   }
 }

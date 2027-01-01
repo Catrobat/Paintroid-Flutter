@@ -9,7 +9,18 @@ import 'package:paintroid/core/database/project_dao.dart';
 import 'package:paintroid/core/database/project_database.dart';
 import 'package:paintroid/core/models/database/project.dart';
 import 'package:paintroid/core/providers/object/default_save_name_service.dart';
+import 'package:paintroid/core/providers/object/file_service.dart';
 import 'default_save_name_service_test.mocks.dart';
+
+class _FakeFileService extends Fake implements IFileService {
+  final List<String> checkedFiles = <String>[];
+
+  @override
+  Future<bool> checkIfFileExistsInApplicationDirectory(String fileName) async {
+    checkedFiles.add(fileName);
+    return false;
+  }
+}
 
 class _ThrowingSetStringListPrefs extends Fake implements SharedPreferences {
   @override
@@ -70,31 +81,44 @@ void main() {
     sut = DefaultSaveNameService(
       loadDatabase: () async => mockDatabase,
       loadPreferences: SharedPreferences.getInstance,
+      checkProjectFileExists: (_) async => false,
     );
   });
 
   group('DefaultSaveNameService.provider', () {
-    test('reads ProjectDatabase.provider lazily on nextProjectName', () async {
-      var databaseReadCount = 0;
-      when(mockDao.getProjects()).thenAnswer((_) async => []);
-      final container = ProviderContainer(
-        overrides: [
-          ProjectDatabase.provider.overrideWith((ref) async {
-            databaseReadCount++;
-            return mockDatabase;
-          }),
-        ],
-      );
-      addTearDown(container.dispose);
+    test(
+      'reads ProjectDatabase.provider and IFileService.provider lazily on nextProjectName',
+      () async {
+        var databaseReadCount = 0;
+        var fileServiceReadCount = 0;
+        final fakeFileService = _FakeFileService();
+        when(mockDao.getProjects()).thenAnswer((_) async => []);
+        final container = ProviderContainer(
+          overrides: [
+            ProjectDatabase.provider.overrideWith((ref) async {
+              databaseReadCount++;
+              return mockDatabase;
+            }),
+            IFileService.provider.overrideWith((ref) {
+              fileServiceReadCount++;
+              return fakeFileService;
+            }),
+          ],
+        );
+        addTearDown(container.dispose);
 
-      final service = container.read(DefaultSaveNameService.provider);
+        final service = container.read(DefaultSaveNameService.provider);
 
-      expect(service, isA<DefaultSaveNameService>());
-      expect(databaseReadCount, 0);
+        expect(service, isA<DefaultSaveNameService>());
+        expect(databaseReadCount, 0);
+        expect(fileServiceReadCount, 0);
 
-      expect(await service.nextProjectName(), 'project1');
-      expect(databaseReadCount, 1);
-    });
+        expect(await service.nextProjectName(), 'project1');
+        expect(databaseReadCount, 1);
+        expect(fileServiceReadCount, 1);
+        expect(fakeFileService.checkedFiles, ['project1.catrobat-image']);
+      },
+    );
   });
 
   group('nextProjectName', () {
@@ -140,10 +164,180 @@ void main() {
       expect(await sut.nextProjectName(), 'project3');
     });
 
+    test(
+      'returns project2 when a renamed project still uses project1.catrobat-image',
+      () async {
+        final now = DateTime(2026, 1, 1);
+        final renamedProject = Project(
+          name: 'My cat',
+          path: '/tmp/project1.catrobat-image',
+          lastModified: now,
+          creationDate: now,
+        );
+        when(mockDao.getProjects()).thenAnswer((_) async => [renamedProject]);
+        final service = DefaultSaveNameService(
+          loadDatabase: () async => mockDatabase,
+          loadPreferences: SharedPreferences.getInstance,
+          checkProjectFileExists: (fileName) async =>
+              fileName == 'project1.catrobat-image',
+        );
+
+        expect(await service.nextProjectName(), 'project2');
+      },
+    );
+
+    test(
+      'reserves number from uppercase project.path stem and skips disk check on case-sensitive filesystems',
+      () async {
+        final now = DateTime(2026, 1, 1);
+        final checkedFiles = <String>[];
+        final renamedProject = Project(
+          name: 'My cat',
+          path: '/tmp/PROJECT1.catrobat-image',
+          lastModified: now,
+          creationDate: now,
+        );
+        final windowsRenamedProject = Project(
+          name: 'My dog',
+          path: r'C:\tmp\Project2.catrobat-image',
+          lastModified: now,
+          creationDate: now,
+        );
+        when(
+          mockDao.getProjects(),
+        ).thenAnswer((_) async => [renamedProject, windowsRenamedProject]);
+        final service = DefaultSaveNameService(
+          loadDatabase: () async => mockDatabase,
+          loadPreferences: SharedPreferences.getInstance,
+          checkProjectFileExists: (fileName) async {
+            checkedFiles.add(fileName);
+            return false;
+          },
+        );
+
+        expect(await service.nextProjectName(), 'project3');
+        expect(checkedFiles, ['project3.catrobat-image']);
+      },
+    );
+
+    test(
+      'ignores project.path without .catrobat-image suffix',
+      () async {
+        final now = DateTime(2026, 1, 1);
+        final checkedFiles = <String>[];
+        final project = Project(
+          name: 'My cat',
+          path: '/tmp/project1.png',
+          lastModified: now,
+          creationDate: now,
+        );
+        when(mockDao.getProjects()).thenAnswer((_) async => [project]);
+        final service = DefaultSaveNameService(
+          loadDatabase: () async => mockDatabase,
+          loadPreferences: SharedPreferences.getInstance,
+          checkProjectFileExists: (fileName) async {
+            checkedFiles.add(fileName);
+            return false;
+          },
+        );
+
+        expect(await service.nextProjectName(), 'project1');
+        expect(checkedFiles, ['project1.catrobat-image']);
+      },
+    );
+
+    test(
+      'returns project2 when an orphaned project1.catrobat-image exists without a database row',
+      () async {
+        when(mockDao.getProjects()).thenAnswer((_) async => []);
+        final service = DefaultSaveNameService(
+          loadDatabase: () async => mockDatabase,
+          loadPreferences: SharedPreferences.getInstance,
+          checkProjectFileExists: (fileName) async =>
+              fileName == 'project1.catrobat-image',
+        );
+
+        expect(await service.nextProjectName(), 'project2');
+      },
+    );
+
+    test(
+      'fills gap when project1.catrobat-image exists on disk and project3 is in database',
+      () async {
+        final now = DateTime(2026, 1, 1);
+        final renamedProject = Project(
+          name: 'My cat',
+          path: '/tmp/project1.catrobat-image',
+          lastModified: now,
+          creationDate: now,
+        );
+        when(mockDao.getProjects()).thenAnswer(
+          (_) async => [renamedProject, createProject('project3')],
+        );
+        final service = DefaultSaveNameService(
+          loadDatabase: () async => mockDatabase,
+          loadPreferences: SharedPreferences.getInstance,
+          checkProjectFileExists: (fileName) async =>
+              fileName == 'project1.catrobat-image' ||
+              fileName == 'project3.catrobat-image',
+        );
+
+        expect(await service.nextProjectName(), 'project2');
+      },
+    );
+
+    test(
+      'skips disk check for project names already reserved in database',
+      () async {
+        final checkedFiles = <String>[];
+        when(mockDao.getProjects()).thenAnswer(
+          (_) async => [createProject('project1')],
+        );
+        final service = DefaultSaveNameService(
+          loadDatabase: () async => mockDatabase,
+          loadPreferences: SharedPreferences.getInstance,
+          checkProjectFileExists: (fileName) async {
+            checkedFiles.add(fileName);
+            return false;
+          },
+        );
+
+        expect(await service.nextProjectName(), 'project2');
+        expect(checkedFiles, ['project2.catrobat-image']);
+      },
+    );
+
+    test(
+      'advances past consecutive mixed DB and disk collisions',
+      () async {
+        final checkedFiles = <String>[];
+        when(mockDao.getProjects()).thenAnswer(
+          (_) async => [createProject('project1')],
+        );
+        final service = DefaultSaveNameService(
+          loadDatabase: () async => mockDatabase,
+          loadPreferences: SharedPreferences.getInstance,
+          checkProjectFileExists: (fileName) async {
+            checkedFiles.add(fileName);
+            return fileName == 'project2.catrobat-image' ||
+                fileName == 'project3.catrobat-image';
+          },
+        );
+
+        expect(await service.nextProjectName(), 'project4');
+        expect(checkedFiles, [
+          'project2.catrobat-image',
+          'project3.catrobat-image',
+          'project4.catrobat-image',
+        ]);
+      },
+    );
+
     test('returns empty string when loadDatabase throws', () async {
       final failingSut = DefaultSaveNameService(
         loadDatabase: () async => throw Exception('db init failed'),
         loadPreferences: SharedPreferences.getInstance,
+        checkProjectFileExists: (_) async => false,
       );
 
       expect(await failingSut.nextProjectName(), '');
@@ -154,6 +348,25 @@ void main() {
 
       expect(await sut.nextProjectName(), '');
     });
+
+    test(
+      'logs warning and returns empty string when checkProjectFileExists throws',
+      () async {
+        final records = <LogRecord>[];
+        final subscription = Logger.root.onRecord.listen(records.add);
+        addTearDown(subscription.cancel);
+        when(mockDao.getProjects()).thenAnswer((_) async => []);
+        final failingSut = DefaultSaveNameService(
+          loadDatabase: () async => mockDatabase,
+          loadPreferences: SharedPreferences.getInstance,
+          checkProjectFileExists: (_) async =>
+              throw Exception('filesystem error'),
+        );
+
+        expect(await failingSut.nextProjectName(), '');
+        expect(records.any((record) => record.level == Level.WARNING), isTrue);
+      },
+    );
   });
 
   group('nextImageName', () {
@@ -201,6 +414,7 @@ void main() {
       final failingSut = DefaultSaveNameService(
         loadDatabase: () async => mockDatabase,
         loadPreferences: () async => throw Exception('prefs unavailable'),
+        checkProjectFileExists: (_) async => false,
       );
 
       expect(await failingSut.nextImageName(), '');
@@ -244,6 +458,7 @@ void main() {
       final failingSut = DefaultSaveNameService(
         loadDatabase: () async => mockDatabase,
         loadPreferences: () async => _ThrowingSetStringListPrefs(),
+        checkProjectFileExists: (_) async => false,
       );
 
       await expectLater(failingSut.recordSavedImageName('image1'), completes);
@@ -259,6 +474,7 @@ void main() {
         final service = DefaultSaveNameService(
           loadDatabase: () async => mockDatabase,
           loadPreferences: () async => prefs,
+          checkProjectFileExists: (_) async => false,
         );
 
         await service.recordSavedImageName('image1');
@@ -285,6 +501,7 @@ void main() {
         final service = DefaultSaveNameService(
           loadDatabase: () async => mockDatabase,
           loadPreferences: () async => prefs,
+          checkProjectFileExists: (_) async => false,
         );
 
         await service.recordSavedImageName('image1');

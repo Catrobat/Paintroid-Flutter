@@ -54,6 +54,44 @@ void main() {
     });
   });
 
+  group('collectUsedNumbers', () {
+    test('returns deduplicated positive numbers case-insensitively', () {
+      expect(
+        collectUsedNumbers(
+          prefix: 'project',
+          existingNames: const [
+            'project1',
+            'PROJECT1',
+            '  Project3  ',
+            'project12',
+          ],
+        ),
+        {1, 3, 12},
+      );
+    });
+
+    test('ignores invalid names, leading zeros, and overflowing numbers', () {
+      expect(
+        collectUsedNumbers(
+          prefix: 'project',
+          existingNames: const [
+            '',
+            '   ',
+            'project',
+            'project0',
+            'project01',
+            'project-1',
+            'project1_copy',
+            'my_project1',
+            'project1.catrobat-image',
+            'project99999999999999999999999999999',
+          ],
+        ),
+        isEmpty,
+      );
+    });
+  });
+
   group('generateNextAvailableName', () {
     test('returns prefix1 when existing names are empty', () {
       expect(

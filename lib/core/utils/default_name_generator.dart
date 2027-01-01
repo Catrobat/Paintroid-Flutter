@@ -19,7 +19,7 @@ String? normalizeNumberedName({
   return '${prefix.toLowerCase()}$suffix';
 }
 
-String generateNextAvailableName({
+Set<int> collectUsedNumbers({
   required String prefix,
   required Iterable<String> existingNames,
 }) {
@@ -31,6 +31,17 @@ String generateNextAvailableName({
       usedNumbers.add(number);
     }
   }
+  return usedNumbers;
+}
+
+String generateNextAvailableName({
+  required String prefix,
+  required Iterable<String> existingNames,
+}) {
+  final usedNumbers = collectUsedNumbers(
+    prefix: prefix,
+    existingNames: existingNames,
+  );
 
   var next = 1;
   while (usedNumbers.contains(next)) {

@@ -443,6 +443,9 @@ void main() {
       when(mockFileService.checkIfFileExistsInApplicationDirectory(
               '$projectName.catrobat-image'))
           .thenAnswer((_) => Future.value(false));
+      when(mockFileService.checkIfFileExistsInApplicationDirectory(
+              'project1.catrobat-image'))
+          .thenAnswer((_) => Future.value(false));
 
       await tester.pumpWidget(sut);
       await initializeAppAndLocalizations(tester);
@@ -488,6 +491,9 @@ void main() {
       when(mockFileService.checkIfFileExistsInApplicationDirectory(
               '$projectName.catrobat-image'))
           .thenAnswer((_) => Future.value(true));
+      when(mockFileService.checkIfFileExistsInApplicationDirectory(
+              'project1.catrobat-image'))
+          .thenAnswer((_) => Future.value(false));
 
       await tester.pumpWidget(sut);
       await initializeAppAndLocalizations(tester);
@@ -536,6 +542,9 @@ void main() {
           '[LANDING_PAGE]: Should show save project with new project and unsaved changes on return',
           (WidgetTester tester) async {
       when(mockDao.getProjects()).thenAnswer((_) => Future.value([]));
+      when(mockFileService.checkIfFileExistsInApplicationDirectory(
+              'project1.catrobat-image'))
+          .thenAnswer((_) => Future.value(false));
       UIInteraction.initialize(tester);
       await tester.pumpWidget(sut);
       await initializeAppAndLocalizations(tester);
@@ -575,6 +584,9 @@ void main() {
       when(mockFileService.checkIfFileExistsInApplicationDirectory(
               '$projectName.catrobat-image'))
           .thenAnswer((_) => Future.value(true));
+      when(mockFileService.checkIfFileExistsInApplicationDirectory(
+              'project1.catrobat-image'))
+          .thenAnswer((_) => Future.value(false));
 
       UIInteraction.initialize(tester);
       await tester.pumpWidget(sut);
@@ -672,7 +684,7 @@ void main() {
 
       verify(mockFileService.checkIfFileExistsInApplicationDirectory(
               'project1.catrobat-image'))
-          .called(1);
+          .called(2);
       verify(fileServiceMock.saveToApplicationDirectory(
               'project1.catrobat-image', any))
           .called(1);
@@ -692,6 +704,56 @@ void main() {
         (WidgetTester tester) async {
       when(mockDao.getProjects())
           .thenAnswer((_) => Future.value([createTestProject('project1')]));
+      when(mockFileService.checkIfFileExistsInApplicationDirectory(
+              'project2.catrobat-image'))
+          .thenAnswer((_) => Future.value(false));
+
+      await tester.pumpWidget(sut);
+      await initializeAppAndLocalizations(tester);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.widgetWithIcon(FloatingActionButton, Icons.add));
+      await tester.pumpAndSettle();
+
+      await tester.tap(
+        find.widgetWithIcon(
+          PopupMenuButton<OverflowMenuOption>,
+          Icons.more_vert,
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(localizations.menuSaveProject));
+      await tester.pumpAndSettle();
+
+      final field = tester.widget<TextFormField>(
+        find.descendant(
+          of: find.byType(SaveImageDialog),
+          matching: find.byType(TextFormField),
+        ),
+      );
+      expect(field.controller?.text, 'project2');
+    });
+  }
+
+  if (testID == -1 || testID == 19) {
+    testWidgets(
+        '[LANDING_PAGE]: Should pre-fill project2 when a renamed project still uses project1.catrobat-image',
+        (WidgetTester tester) async {
+      final renamedProject = Project(
+        name: 'My cat',
+        path: '/tmp/project1.catrobat-image',
+        imagePreviewPath: testFilePath,
+        lastModified: testDate,
+        creationDate: testDate,
+      );
+      when(mockDao.getProjects())
+          .thenAnswer((_) => Future.value([renamedProject]));
+      when(mockFileService.checkIfFileExistsInApplicationDirectory(
+              'project1.catrobat-image'))
+          .thenAnswer((_) => Future.value(true));
+      when(mockFileService.checkIfFileExistsInApplicationDirectory(
+              'project2.catrobat-image'))
+          .thenAnswer((_) => Future.value(false));
 
       await tester.pumpWidget(sut);
       await initializeAppAndLocalizations(tester);

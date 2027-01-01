@@ -8,6 +8,7 @@ import 'package:paintroid/core/database/project_dao.dart';
 import 'package:paintroid/core/database/project_database.dart';
 import 'package:paintroid/core/localization/app_localizations.dart';
 import 'package:paintroid/core/models/database/project.dart';
+import 'package:paintroid/core/providers/object/file_service.dart';
 import 'package:paintroid/core/tools/tool_data.dart';
 import 'package:paintroid/core/utils/color_utils.dart';
 import 'package:paintroid/ui/pages/landing_page/landing_page.dart';
@@ -32,6 +33,12 @@ class _FakeProjectDatabase extends Fake implements ProjectDatabase {
   ProjectDAO get projectDAO => _dao;
 }
 
+class _FakeFileService extends Fake implements IFileService {
+  @override
+  Future<bool> checkIfFileExistsInApplicationDirectory(String fileName) async =>
+      false;
+}
+
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
@@ -44,9 +51,11 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     final fakeDatabase = _FakeProjectDatabase();
+    final fakeFileService = _FakeFileService();
     sut = ProviderScope(
       overrides: [
         ProjectDatabase.provider.overrideWith((ref) async => fakeDatabase),
+        IFileService.provider.overrideWith((ref) => fakeFileService),
       ],
       child: App(
         showOnboardingPage: false,
