@@ -21,11 +21,11 @@ abstract class Tool {
     required this.hasFinalizeFunctionality,
   });
 
-  void onDown(Offset point, Paint paint);
+  FutureOr<void> onDown(Offset point, Paint paint);
 
-  void onDrag(Offset point, Paint paint);
+  FutureOr<void> onDrag(Offset point, Paint paint);
 
-  void onUp(Offset point, Paint paint);
+  FutureOr<void> onUp(Offset point, Paint paint);
 
   void onCancel();
 

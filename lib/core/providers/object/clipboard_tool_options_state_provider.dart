@@ -28,14 +28,15 @@ class ClipboardToolOptionsStateProvider
   Future<void> performCopy(ui.Image canvasImage) async {
     await _clipboardTool.copy(canvasImage);
     state = state.copyWith(
-        hasCopiedContent: _clipboardTool.copiedImageData != null);
+      hasCopiedContent: _clipboardTool.copiedImageData != null,
+    );
     _notifyUpdates();
   }
 
   Future<void> performPaste(Paint paint) async {
     if (_clipboardTool.copiedImageData != null) {
       await _clipboardTool.paste(paint);
-      _notifyUpdates(updateCache: true);
+      await _notifyUpdatesAndUpdateCache();
     }
   }
 
@@ -53,7 +54,7 @@ class ClipboardToolOptionsStateProvider
       commandManager.addGraphicCommand(deleteCommand);
     }
 
-    _notifyUpdates(updateCache: true);
+    await _notifyUpdatesAndUpdateCache();
   }
 
   void clearClipboard() {
@@ -62,10 +63,12 @@ class ClipboardToolOptionsStateProvider
     _notifyUpdates();
   }
 
-  void _notifyUpdates({bool updateCache = false}) {
+  void _notifyUpdates() {
     ref.read(canvasPainterProvider.notifier).repaint();
-    if (updateCache) {
-      ref.read(canvasStateProvider.notifier).updateCachedImage();
-    }
+  }
+
+  Future<void> _notifyUpdatesAndUpdateCache() async {
+    _notifyUpdates();
+    await ref.read(canvasStateProvider.notifier).updateCachedImage();
   }
 }

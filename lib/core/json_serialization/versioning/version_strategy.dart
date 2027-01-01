@@ -19,6 +19,8 @@ abstract class IVersionStrategy {
 
   int getSprayCommandVersion();
 
+  int getSmudgeCommandVersion();
+
   int getClipboardCommandVersion();
 
   int getImportCommandVersion();
@@ -59,6 +61,9 @@ class ProductionVersionStrategy implements IVersionStrategy {
 
   @override
   int getSprayCommandVersion() => SerializerVersion.SPRAY_COMMAND_VERSION;
+
+  @override
+  int getSmudgeCommandVersion() => SerializerVersion.SMUDGE_COMMAND_VERSION;
 
   @override
   int getClipboardCommandVersion() =>

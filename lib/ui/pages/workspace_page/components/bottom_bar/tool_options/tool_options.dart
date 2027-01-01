@@ -6,6 +6,7 @@ import 'package:paintroid/core/providers/state/toolbox_state_provider.dart';
 import 'package:paintroid/ui/pages/workspace_page/components/bottom_bar/tool_options/clipboard_tool_options.dart';
 import 'package:paintroid/ui/pages/workspace_page/components/bottom_bar/tool_options/shapes_tool_options.dart';
 import 'package:paintroid/ui/pages/workspace_page/components/bottom_bar/tool_options/spray_tool_options.dart';
+import 'package:paintroid/ui/pages/workspace_page/components/bottom_bar/tool_options/smudge_tool_options.dart';
 import 'package:paintroid/ui/pages/workspace_page/components/bottom_bar/tool_options/stroke_tool_options.dart';
 import 'package:paintroid/ui/pages/workspace_page/components/bottom_bar/tool_options/text_tool_options.dart';
 import 'package:paintroid/ui/pages/workspace_page/components/bottom_bar/tool_options/tool_option.dart';
@@ -33,6 +34,7 @@ class ToolOptions extends ConsumerWidget {
         child: switch (currentToolType) {
           ToolType.BRUSH => const StrokeToolOptions(),
           ToolType.WATERCOLOR => const StrokeToolOptions(),
+          ToolType.SMUDGE => const SmudgeToolOptions(),
           ToolType.ERASER => const StrokeToolOptions(),
           ToolType.LINE => const StrokeToolOptions(),
           ToolType.SHAPES => const ShapesToolOptions(),

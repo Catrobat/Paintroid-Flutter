@@ -10,6 +10,7 @@ class DummyVersionStrategy implements IVersionStrategy {
   final int starShapeCommandVersion;
   final int heartShapeCommandVersion;
   final int sprayCommandVersion;
+  final int smudgeCommandVersion;
   final int clipboardCommandVersion;
   final int importCommandVersion;
   final int deleteRegionCommandVersion;
@@ -28,6 +29,7 @@ class DummyVersionStrategy implements IVersionStrategy {
     this.heartShapeCommandVersion =
         SerializerVersion.HEART_SHAPE_COMMAND_VERSION,
     this.sprayCommandVersion = SerializerVersion.SPRAY_COMMAND_VERSION,
+    this.smudgeCommandVersion = SerializerVersion.SMUDGE_COMMAND_VERSION,
     this.clipboardCommandVersion = SerializerVersion.CLIPBOARD_COMMAND_VERSION,
     this.importCommandVersion = SerializerVersion.IMPORT_COMMAND_VERSION,
     this.deleteRegionCommandVersion =
@@ -60,6 +62,9 @@ class DummyVersionStrategy implements IVersionStrategy {
 
   @override
   int getSprayCommandVersion() => sprayCommandVersion;
+
+  @override
+  int getSmudgeCommandVersion() => smudgeCommandVersion;
 
   @override
   int getClipboardCommandVersion() => clipboardCommandVersion;

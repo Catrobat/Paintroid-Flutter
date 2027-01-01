@@ -11,6 +11,7 @@ import 'package:paintroid/core/providers/object/file_service.dart';
 import 'package:paintroid/core/providers/object/image_service.dart';
 import 'package:paintroid/core/providers/object/io_handler.dart';
 import 'package:paintroid/core/providers/state/canvas_state_provider.dart';
+import 'package:paintroid/core/providers/state/toolbox_state_provider.dart';
 import 'package:paintroid/core/providers/state/workspace_state_notifier.dart';
 import 'package:paintroid/core/utils/load_image_failure.dart';
 import 'package:paintroid/core/utils/widget_identifier.dart';
@@ -70,26 +71,38 @@ class _LandingPageState extends ConsumerState<LandingPage> {
       if (!shouldContinue) return;
     }
 
-    final imageLoaded =
-        await ref.read(workspaceStateProvider.notifier).performIOTask(() async {
-      try {
-        final platform = const MethodChannel('org.catrobat.paintroid/file_handler');
-        final Uint8List? imageBytes = await platform.invokeMethod('getFileBytes', {'uri': uri});
+    final imageLoaded = await ref
+        .read(workspaceStateProvider.notifier)
+        .performIOTask<bool>(() async {
+          try {
+            final platform = const MethodChannel(
+              'org.catrobat.paintroid/file_handler',
+            );
+            final Uint8List? imageBytes = await platform.invokeMethod(
+              'getFileBytes',
+              {'uri': uri},
+            );
 
-        if (imageBytes != null && mounted) {
-          _clearCanvas();
-          final ui.Image image = await decodeImageFromList(imageBytes);
-          ref.read(canvasStateProvider.notifier).setBackgroundImage(image);
-          return true;
-        }
-      } catch (e) {
-        log('error in loading file from Intent: $e');
-        ToastUtils.showShortToast(message: 'failed to open image from file.');
-      }
-      return false;
-    });
-
-    // Open the workspace after the IO task, so its loading overlay is gone.
+            if (imageBytes != null && mounted) {
+              await _clearCanvas();
+              final ui.Image image = await decodeImageFromList(imageBytes);
+              await ref
+                  .read(toolBoxStateProvider.notifier)
+                  .runAfterPendingToolEvents(() async {
+                    ref
+                        .read(canvasStateProvider.notifier)
+                        .setBackgroundImage(image);
+                  });
+              return true;
+            }
+          } catch (e) {
+            log('error in loading file from Intent: $e');
+            ToastUtils.showShortToast(
+              message: 'failed to open image from file.',
+            );
+          }
+          return false;
+        });
     if (!imageLoaded || !mounted) return;
     final currentRoute = ModalRoute.of(context)?.settings.name;
     if (currentRoute != '/PocketPaint') {
@@ -134,11 +147,15 @@ class _LandingPageState extends ConsumerState<LandingPage> {
     );
   }
 
-  void _clearCanvas() {
-    ref.read(workspaceStateProvider.notifier).updateProject();
-    ref.read(canvasStateProvider.notifier)
-      ..clearBackgroundImageAndResetDimensions()
-      ..resetCanvasWithNewCommands([]);
+  Future<void> _clearCanvas() {
+    return ref.read(toolBoxStateProvider.notifier).runAfterPendingToolEvents(
+      () async {
+        ref.read(workspaceStateProvider.notifier).updateProject();
+        final canvasStateNotifier = ref.read(canvasStateProvider.notifier);
+        canvasStateNotifier.clearBackgroundImageAndResetDimensions();
+        await canvasStateNotifier.resetCanvasWithNewCommands([]);
+      },
+    );
   }
 
   Future<void> _openProject(
@@ -205,12 +222,12 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                       ioHandler: ioHandler,
                       imageService: imageService,
                       latestModifiedProject: latestModifiedProject,
-                      onProjectPreviewTap: () {
+                      onProjectPreviewTap: () async {
                         if (latestModifiedProject != null) {
                           _openProject(latestModifiedProject, ioHandler, ref);
                         } else {
-                          _clearCanvas();
-                          _navigateToPocketPaint();
+                          await _clearCanvas();
+                          await _navigateToPocketPaint();
                         }
                       }),
                 ),
@@ -240,7 +257,7 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                           imageService: imageService,
                           index: index,
                           onTap: () async {
-                            _clearCanvas();
+                            await _clearCanvas();
                             _openProject(project, ioHandler, ref);
                           },
                         );
@@ -269,9 +286,13 @@ class _LandingPageState extends ConsumerState<LandingPage> {
             icon: Icons.file_download,
             hint: localizations.menuLoadImage,
             onPressed: () async {
-              _clearCanvas();
-              final bool imageLoaded =
-                  await ioHandler.loadImage(context, this, unsavedChanges: false);
+              await _clearCanvas();
+              if (!context.mounted) return;
+              final bool imageLoaded = await ioHandler.loadImage(
+                context,
+                this,
+                unsavedChanges: false,
+              );
               if (imageLoaded && mounted) {
                 _navigateToPocketPaint();
               }
@@ -286,8 +307,8 @@ class _LandingPageState extends ConsumerState<LandingPage> {
             icon: Icons.add,
             hint: localizations.menuNewImage,
             onPressed: () async {
-              _clearCanvas();
-              _navigateToPocketPaint();
+              await _clearCanvas();
+              await _navigateToPocketPaint();
             },
           ),
         ],

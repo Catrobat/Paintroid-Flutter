@@ -21,3 +21,4 @@ analyzer:
   exclude:
     - lib/src/**.pb*.dart
     - lib/src/data/*.g.dart
+    - build/**
