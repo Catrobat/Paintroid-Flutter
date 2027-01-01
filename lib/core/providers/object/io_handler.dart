@@ -16,6 +16,7 @@ import 'package:paintroid/core/providers/object/load_image_from_file_manager.dar
 import 'package:paintroid/core/providers/object/load_image_from_photo_library.dart';
 import 'package:paintroid/core/providers/object/render_image_for_export.dart';
 import 'package:paintroid/core/providers/object/save_as_catrobat_image.dart';
+import 'package:paintroid/core/providers/object/save_as_ora_image.dart';
 import 'package:paintroid/core/providers/object/save_as_raster_image.dart';
 import 'package:paintroid/core/providers/state/app_bar_provider.dart';
 import 'package:paintroid/core/providers/state/canvas_state_provider.dart';
@@ -227,11 +228,29 @@ class IOHandler {
     bool isImageSaved = false;
     if (imageData is JpgMetaData || imageData is PngMetaData) {
       isImageSaved = await _saveAsRasterImage(imageData);
+    } else if (imageData is OraMetaData) {
+      isImageSaved = await _saveAsOraImage(imageData);
     } else if (imageData is CatrobatImageMetaData) {
       final savedFile = await _saveAsCatrobatImage(imageData, false);
       isImageSaved = (savedFile != null);
     }
     return isImageSaved;
+  }
+
+  Future<bool> _saveAsOraImage(OraMetaData imageData) async {
+    final image = await ref
+        .read(RenderImageForExport.provider)
+        .call(keepTransparency: true);
+    return ref.read(SaveAsOraImage.provider).call(imageData, image).when(
+      ok: (_) {
+        ToastUtils.showShortToast(message: 'Saved successfully');
+        return true;
+      },
+      err: (failure) {
+        ToastUtils.showShortToast(message: failure.message);
+        return false;
+      },
+    );
   }
 
   Future<bool> _saveAsRasterImage(ImageMetaData imageData) async {

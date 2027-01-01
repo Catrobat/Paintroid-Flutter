@@ -11,6 +11,7 @@ import 'package:paintroid/core/models/image_from_file.dart';
 import 'package:paintroid/core/models/loggable_mixin.dart';
 import 'package:paintroid/core/providers/object/file_service.dart';
 import 'package:paintroid/core/providers/object/image_service.dart';
+import 'package:paintroid/core/providers/object/ora_service.dart';
 import 'package:paintroid/core/providers/object/permission_service.dart';
 import 'package:paintroid/core/utils/failure.dart';
 import 'package:paintroid/core/utils/load_image_failure.dart';
@@ -28,16 +29,26 @@ class LoadImageFromFileManager with LoggableMixin {
   final IFileService fileService;
   final IImageService imageService;
   final IPermissionService permissionService;
+  final IOraService oraService;
 
   LoadImageFromFileManager(
-      this.fileService, this.imageService, this.permissionService);
+    this.fileService,
+    this.imageService,
+    this.permissionService,
+    this.oraService,
+  );
 
   static final provider = Provider((ref) {
     final imageService = ref.watch(IImageService.provider);
     final fileService = ref.watch(IFileService.provider);
     final permissionService = ref.watch(IPermissionService.provider);
+    final oraService = ref.watch(IOraService.provider);
     return LoadImageFromFileManager(
-        fileService, imageService, permissionService);
+      fileService,
+      imageService,
+      permissionService,
+      oraService,
+    );
   });
 
   Future<Result<ImageFromFile, Failure>> call(
@@ -51,12 +62,18 @@ class LoadImageFromFileManager with LoggableMixin {
 
     return await file.andThenAsync((file) async {
       try {
-        switch (file.extension) {
+        switch (file.extension?.toLowerCase()) {
           case 'jpg':
           case 'jpeg':
           case 'png':
             return imageService
                 .import(await file.readAsBytes())
+                .map((img) => ImageFromFile.rasterImage(img));
+          case 'ora':
+            final oraBytes = await file.readAsBytes();
+            return await oraService
+                .decodeOra(oraBytes)
+                .andThenAsync((pngBytes) => imageService.import(pngBytes))
                 .map((img) => ImageFromFile.rasterImage(img));
           case 'catrobat-image':
             Uint8List bytes = await file.readAsBytes();

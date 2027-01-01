@@ -48,6 +48,9 @@ class _SaveImageDialogState extends State<SaveImageDialog> {
       case ImageFormat.jpg:
         data = JpgMetaData(nameFieldController.text, imageQualityValue);
         break;
+      case ImageFormat.ora:
+        data = OraMetaData(nameFieldController.text);
+        break;
       case ImageFormat.catrobatImage:
         data = CatrobatImageMetaData(nameFieldController.text);
         break;

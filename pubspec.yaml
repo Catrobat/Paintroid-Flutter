@@ -32,6 +32,8 @@ dependencies:
   filesize: ^2.0.1
   smooth_page_indicator: ^1.0.0+2
   image: ^3.2.0
+  archive: ^3.6.1
+  xml: ^6.5.0
   permission_handler: ^11.4.0
   device_info_plus: ^9.1.2
   image_picker: ^1.1.2

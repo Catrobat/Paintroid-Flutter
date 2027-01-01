@@ -202,5 +202,6 @@
   "pocketpaintToolIconDescription": "Aktuelles Werkzeug Symbol",
   "dialogScaleTitle": "Bild ist zu groß zum laden",
   "dialogScaleMessage": "Das Bild ist zu groß zum Laden. Klicke auf OK, um das Bild automatisch zu verkleinern.",
-  "zoomWindowDescription": "Zeigt einen vergrößerten Bereich der Zeichenfläche an."
+  "zoomWindowDescription": "Zeigt einen vergrößerten Bereich der Zeichenfläche an.",
+  "pocketpaintOraMessageDialog": "OpenRaster-Format. Unterstützt Ebenen und Transparenz."
 }
