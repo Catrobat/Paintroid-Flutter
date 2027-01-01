@@ -39,6 +39,7 @@ class _LandingPageState extends ConsumerState<LandingPage> {
   late ProjectDatabase database;
   late IFileService fileService;
   late IImageService imageService;
+  Future<List<Project>>? _projects;
 
   @override
   void initState() {
@@ -97,9 +98,21 @@ class _LandingPageState extends ConsumerState<LandingPage> {
     return database.projectDAO.getProjects();
   }
 
+  void _loadProjects() {
+    final projects = _getProjects();
+    _projects = projects;
+    projects.then<void>((_) {}, onError: (Object _) {
+      if (identical(_projects, projects)) {
+        _projects = null;
+      }
+    });
+  }
+
   Future<void> _navigateToPocketPaint() async {
     await Navigator.pushNamed(context, '/PocketPaint');
-     if (mounted){setState(() {});}
+    if (mounted) {
+      setState(_loadProjects);
+    }
   }
 
   Future<bool> _loadProject(IOHandler ioHandler, Project project) async {
@@ -149,6 +162,17 @@ class _LandingPageState extends ConsumerState<LandingPage> {
           ToastUtils.showShortToast(message: 'Error: $err'),
       loading: () {},
     );
+    ref.listen(ProjectDatabase.provider, (_, next) {
+      if (next.hasValue && !next.isLoading) {
+        setState(() {
+          database = next.requireValue;
+          _loadProjects();
+        });
+      }
+    });
+    if (db.hasValue && _projects == null) {
+      _loadProjects();
+    }
     final ioHandler = ref.watch(IOHandler.provider);
     Project? latestModifiedProject;
     fileService = ref.watch(IFileService.provider);
@@ -161,7 +185,7 @@ class _LandingPageState extends ConsumerState<LandingPage> {
         actions: const [MainOverflowMenu()],
       ),
       body: FutureBuilder(
-        future: _getProjects(),
+        future: _projects,
         builder: (BuildContext context, AsyncSnapshot<List<Project>> snapshot) {
           if (snapshot.connectionState == ConnectionState.done &&
               snapshot.hasData) {
