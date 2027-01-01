@@ -7,6 +7,8 @@ import 'package:paintroid/core/commands/command_implementation/graphic/shape/ell
 import 'package:paintroid/core/commands/command_implementation/graphic/shape/square_shape_command.dart';
 import 'package:paintroid/core/commands/command_implementation/graphic/shape/star_shape_command.dart';
 import 'package:paintroid/core/commands/command_manager/command_manager.dart';
+import 'package:paintroid/core/enums/bounding_box_action.dart';
+import 'package:paintroid/core/enums/shape_style.dart';
 import 'package:paintroid/core/enums/shape_type.dart';
 import 'package:paintroid/core/enums/tool_types.dart';
 import 'package:paintroid/core/tools/bounding_box.dart';
@@ -64,5 +66,49 @@ void main() {
     expect(sut.commandManager.undoStack.length, 0);
     sut.onCheckmark(paint);
     expect(sut.commandManager.undoStack.length, 1);
+  });
+
+  group('opacity of the shape', () {
+    const center = Offset(100, 100);
+    // Lies on the edge of the square, where fill and outline overlap.
+    const edge = Offset(100, 18);
+    const corner = Offset(200, 200);
+    final paint = Paint()
+      ..color = const Color(0xFF0000FF)
+      ..strokeWidth = 10;
+
+    Future<List<int>> alphaAt(List<Offset> points) async {
+      final recorder = PictureRecorder();
+      sut.drawShape(Canvas(recorder), paint);
+      final image = await recorder.endRecording().toImage(300, 300);
+      final data = (await image.toByteData())!;
+      return [
+        for (final point in points)
+          data.getUint8((point.dy.toInt() * 300 + point.dx.toInt()) * 4 + 3)
+      ];
+    }
+
+    setUp(() => sut.style = ShapeStyle.fill);
+
+    test('is 50 percent while the shape is moved', () async {
+      sut.onDown(center, paint);
+      expect(await alphaAt([center, edge]), everyElement(closeTo(128, 1)));
+    });
+
+    test('is 100 percent after the shape was moved', () async {
+      expect(await alphaAt([center, edge]), [255, 255]);
+      sut.onDown(center, paint);
+      sut.onUp(center, paint);
+      expect(await alphaAt([center, edge]), [255, 255]);
+      sut.onDown(center, paint);
+      sut.onCancel();
+      expect(await alphaAt([center, edge]), [255, 255]);
+    });
+
+    test('is 100 percent while the shape is resized', () async {
+      sut.onDown(corner, paint);
+      expect(boundingBox.currentAction, BoundingBoxAction.resize);
+      expect(await alphaAt([center, edge]), [255, 255]);
+    });
   });
 }
