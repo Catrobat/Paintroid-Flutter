@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_android/webview_flutter_android.dart';
 
+import 'package:paintroid/core/localization/app_localizations.dart';
 import 'package:paintroid/core/providers/object/sticker_service.dart';
 import 'package:paintroid/core/providers/state/stickers_gallery_provider.dart';
 
@@ -86,7 +87,10 @@ class _StickersGalleryPageState extends ConsumerState<StickersGalleryPage> {
       (failure) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Failed to download sticker.')),
+            SnackBar(
+              content:
+                  Text(AppLocalizations.of(context).failedToDownloadSticker),
+            ),
           );
         }
       },

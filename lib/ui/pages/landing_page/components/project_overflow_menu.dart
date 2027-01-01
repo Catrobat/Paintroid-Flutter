@@ -12,6 +12,7 @@ import 'package:paintroid/ui/shared/dialogs/rename_project_dialog.dart';
 import 'package:paintroid/ui/theme/theme.dart';
 import 'package:paintroid/ui/utils/toast_utils.dart';
 import 'package:paintroid/core/localization/app_localizations.dart';
+import 'package:toast/toast.dart';
 
 enum ProjectOverflowMenuOption {
   deleteProject,
@@ -47,11 +48,19 @@ class _ProjectOverFlowMenuState extends ConsumerState<ProjectOverflowMenu> {
   Widget build(BuildContext context) {
     final localizations = AppLocalizations.of(context);
     final db = ref.watch(ProjectDatabase.provider);
-    db.when(
-      data: (value) => database = value,
-      error: (err, stacktrace) =>
-          ToastUtils.showShortToast(message: 'Error: $err'),
-      loading: () {},
+    db.whenData((value) => database = value);
+    ref.listen<AsyncValue<ProjectDatabase>>(
+      ProjectDatabase.provider,
+      (_, next) {
+        next.whenOrNull(
+          error: (err, _) {
+            ToastContext().init(context);
+            ToastUtils.showShortToast(
+              message: localizations.errorMessage(err.toString()),
+            );
+          },
+        );
+      },
     );
 
     return PopupMenuButton(
@@ -145,8 +154,11 @@ class _ProjectOverFlowMenuState extends ConsumerState<ProjectOverflowMenu> {
           ref.invalidate(ProjectDatabase.provider);
           break;
         }
+        if (!mounted) return;
+        ToastContext().init(context);
         ToastUtils.showShortToast(
-            message: 'A project with the name "$name" already exists.');
+          message: AppLocalizations.of(context).projectNameAlreadyExists(name),
+        );
       }
     } catch (err) {
       ToastUtils.showShortToast(message: err.toString());

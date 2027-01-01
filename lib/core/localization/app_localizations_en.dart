@@ -675,4 +675,35 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get no => 'NO';
+
+  @override
+  String get loadImageDialogText => 'Where do you want to load the image from?';
+
+  @override
+  String get loadImageDialogPhotos => 'Photos';
+
+  @override
+  String get loadImageDialogFiles => 'Files';
+
+  @override
+  String get failedToOpenImage => 'Failed to open image from file.';
+
+  @override
+  String errorMessage(String error) {
+    return 'Error: $error';
+  }
+
+  @override
+  String projectNameAlreadyExists(String name) {
+    return 'A project with the name \"$name\" already exists.';
+  }
+
+  @override
+  String get clipboardNothingToPaste => 'Nothing to paste!';
+
+  @override
+  String get failedToDownloadSticker => 'Failed to download sticker.';
+
+  @override
+  String get dialogDismissLoadImage => 'Dismiss load image dialog box';
 }

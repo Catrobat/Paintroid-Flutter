@@ -88,7 +88,12 @@ class _LandingPageState extends ConsumerState<LandingPage> {
         }
       } catch (e) {
         log('error in loading file from Intent: $e');
-        ToastUtils.showShortToast(message: 'failed to open image from file.');
+        if (mounted) {
+          ToastContext().init(context);
+          ToastUtils.showShortToast(
+            message: AppLocalizations.of(context).failedToOpenImage,
+          );
+        }
       }
     });
   }
@@ -143,11 +148,19 @@ class _LandingPageState extends ConsumerState<LandingPage> {
     final localizations = AppLocalizations.of(context);
 
     final db = ref.watch(ProjectDatabase.provider);
-    db.when(
-      data: (value) => database = value,
-      error: (err, stacktrace) =>
-          ToastUtils.showShortToast(message: 'Error: $err'),
-      loading: () {},
+    db.whenData((value) => database = value);
+    ref.listen<AsyncValue<ProjectDatabase>>(
+      ProjectDatabase.provider,
+      (_, next) {
+        next.whenOrNull(
+          error: (err, _) {
+            ToastContext().init(context);
+            ToastUtils.showShortToast(
+              message: localizations.errorMessage(err.toString()),
+            );
+          },
+        );
+      },
     );
     final ioHandler = ref.watch(IOHandler.provider);
     Project? latestModifiedProject;

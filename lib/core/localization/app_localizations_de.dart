@@ -515,7 +515,8 @@ class AppLocalizationsDe extends AppLocalizations {
       'Verlustfreie Kompression. Transparenz bleibt erhalten.';
 
   @override
-  String get pocketpaintOraMessageDialog => 'Dieses Format erinnert sich an ';
+  String get pocketpaintOraMessageDialog =>
+      'Dieses Format speichert <b>Ebenen</b>. <b>Es kann von Apps geöffnet werden, die das OpenRaster-Format unterstützen.</b>';
 
   @override
   String get pocketpaintCatrobatMessageDialog =>
@@ -674,14 +675,47 @@ class AppLocalizationsDe extends AppLocalizations {
   String get pipette => 'PIPETTE';
 
   @override
-  String get saveChanges => 'Save changes?';
+  String get saveChanges => 'Änderungen speichern?';
 
   @override
-  String get saveChangesContent => 'Do you want to save your changes?';
+  String get saveChangesContent => 'Möchtest du deine Änderungen speichern?';
 
   @override
-  String get yes => 'YES';
+  String get yes => 'JA';
 
   @override
-  String get no => 'NO';
+  String get no => 'NEIN';
+
+  @override
+  String get loadImageDialogText => 'Woher möchtest du das Bild laden?';
+
+  @override
+  String get loadImageDialogPhotos => 'Fotos';
+
+  @override
+  String get loadImageDialogFiles => 'Dateien';
+
+  @override
+  String get failedToOpenImage =>
+      'Bild konnte nicht aus der Datei geöffnet werden.';
+
+  @override
+  String errorMessage(String error) {
+    return 'Fehler: $error';
+  }
+
+  @override
+  String projectNameAlreadyExists(String name) {
+    return 'Ein Projekt mit dem Namen \"$name\" existiert bereits.';
+  }
+
+  @override
+  String get clipboardNothingToPaste => 'Nichts zum Einfügen!';
+
+  @override
+  String get failedToDownloadSticker =>
+      'Sticker konnte nicht heruntergeladen werden.';
+
+  @override
+  String get dialogDismissLoadImage => 'Dialog zum Laden von Bildern schließen';
 }
