@@ -17,11 +17,13 @@ import 'package:paintroid/core/providers/object/load_image_from_photo_library.da
 import 'package:paintroid/core/providers/object/render_image_for_export.dart';
 import 'package:paintroid/core/providers/object/save_as_catrobat_image.dart';
 import 'package:paintroid/core/providers/object/save_as_raster_image.dart';
+import 'package:paintroid/core/providers/object/share_image.dart';
 import 'package:paintroid/core/providers/state/app_bar_provider.dart';
 import 'package:paintroid/core/providers/state/canvas_state_provider.dart';
 import 'package:paintroid/core/providers/state/workspace_state_notifier.dart';
 import 'package:paintroid/core/utils/failure.dart';
 import 'package:paintroid/core/utils/load_image_failure.dart';
+import 'package:paintroid/core/utils/share_image_failure.dart';
 import 'package:paintroid/ui/shared/dialogs/discard_changes_dialog.dart';
 import 'package:paintroid/ui/shared/dialogs/load_image_dialog.dart';
 import 'package:paintroid/ui/shared/dialogs/save_image_dialog.dart';
@@ -107,6 +109,44 @@ class IOHandler {
       return true;
     }
     return false;
+  }
+
+  /// Returns [true] if the share sheet was opened with the current image
+  Future<bool> shareImage(BuildContext context) async {
+    final box = context.findRenderObject() as RenderBox?;
+    final sharePositionOrigin =
+        box != null ? box.localToGlobal(Offset.zero) & box.size : null;
+    final projectName = ref.read(
+      workspaceStateProvider.select((state) => state.loadedProject?.name),
+    );
+
+    // Show loading only while the png is made: on iOS the share call
+    // itself waits until the share sheet is closed.
+    final png = await ref.read(workspaceStateProvider.notifier).performIOTask(
+      () async {
+        try {
+          final image = await ref.read(RenderImageForExport.provider).call();
+          final png = await ref.read(IImageService.provider).exportAsPng(image);
+          return png.mapErr<Failure>((_) => ShareImageFailure.unidentified);
+        } catch (_) {
+          return const Result<Uint8List, Failure>.err(
+            ShareImageFailure.unidentified,
+          );
+        }
+      },
+    );
+    final result = await png.andThenAsync(
+      (bytes) => ref
+          .read(ShareImage.provider)
+          .call(projectName, bytes, sharePositionOrigin: sharePositionOrigin),
+    );
+    return result.when(
+      ok: (_) => true,
+      err: (failure) {
+        ToastUtils.showShortToast(message: failure.message);
+        return false;
+      },
+    );
   }
 
   /// Returns [true] if -

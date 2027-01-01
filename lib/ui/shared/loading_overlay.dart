@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:paintroid/core/providers/state/workspace_state_notifier.dart';
 
 import 'package:paintroid/ui/theme/theme.dart';
 
@@ -86,6 +88,23 @@ class _LoadingOverlayState extends State<LoadingOverlay>
             ),
           ),
       ],
+    );
+  }
+}
+
+/// Shows [LoadingOverlay] over [child] while an IO task is running.
+class IOTaskLoadingOverlay extends ConsumerWidget {
+  final Widget child;
+
+  const IOTaskLoadingOverlay({super.key, required this.child});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return LoadingOverlay(
+      isLoading: ref.watch(
+        workspaceStateProvider.select((state) => state.isPerformingIOTask),
+      ),
+      child: child,
     );
   }
 }
