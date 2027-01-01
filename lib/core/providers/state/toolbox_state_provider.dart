@@ -177,7 +177,6 @@ class ToolBoxStateProvider extends _$ToolBoxStateProvider {
     });
   }
 
-<<<<<<< Updated upstream
   void _recordStrokeFailure(
     _StrokeSession session,
     Object error,
@@ -230,18 +229,6 @@ class ToolBoxStateProvider extends _$ToolBoxStateProvider {
     if (wasActive || session.cancelled) {
       state = state.copyWith(isDown: false);
     }
-=======
-  Future<void> runAfterPendingToolEvents(Future<void> Function() action) async {
-    await _pendingToolEvents;
-    await action();
-  }
-
-  Future<void> didSwitchToZooming() async {
-    await _pendingToolEvents;
-    state.currentTool.onCancel();
-    state = state.copyWith(isDown: false);
-    _pendingToolEvents = null;
->>>>>>> Stashed changes
   }
 
   void switchTool(ToolData data) {

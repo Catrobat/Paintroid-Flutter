@@ -40,6 +40,7 @@ class _LandingPageState extends ConsumerState<LandingPage> {
   late ProjectDatabase database;
   late IFileService fileService;
   late IImageService imageService;
+  Future<List<Project>>? _projects;
 
   @override
   void initState() {
@@ -82,22 +83,6 @@ class _LandingPageState extends ConsumerState<LandingPage> {
               {'uri': uri},
             );
 
-<<<<<<< Updated upstream
-        if (imageBytes != null && mounted) {
-          await _clearCanvas();
-          final ui.Image image = await decodeImageFromList(imageBytes);
-          await ref.read(toolBoxStateProvider.notifier).runAfterPendingToolEvents(
-            () async {
-              ref.read(canvasStateProvider.notifier).setBackgroundImage(image);
-            },
-          );
-          if (!mounted) return;
-          final currentRoute = ModalRoute.of(context)?.settings.name;
-          if (currentRoute != '/PocketPaint') {
-             await _navigateToPocketPaint();
-          } else {
-             setState(() {});
-=======
             if (imageBytes != null && mounted) {
               await _clearCanvas();
               final ui.Image image = await decodeImageFromList(imageBytes);
@@ -115,11 +100,9 @@ class _LandingPageState extends ConsumerState<LandingPage> {
             ToastUtils.showShortToast(
               message: 'failed to open image from file.',
             );
->>>>>>> Stashed changes
           }
           return false;
         });
-
     if (!imageLoaded || !mounted) return;
     final currentRoute = ModalRoute.of(context)?.settings.name;
     if (currentRoute != '/PocketPaint') {
@@ -133,9 +116,21 @@ class _LandingPageState extends ConsumerState<LandingPage> {
     return database.projectDAO.getProjects();
   }
 
+  void _loadProjects() {
+    final projects = _getProjects();
+    _projects = projects;
+    projects.then<void>((_) {}, onError: (Object _) {
+      if (identical(_projects, projects)) {
+        _projects = null;
+      }
+    });
+  }
+
   Future<void> _navigateToPocketPaint() async {
     await Navigator.pushNamed(context, '/PocketPaint');
-     if (mounted){setState(() {});}
+    if (mounted) {
+      setState(_loadProjects);
+    }
   }
 
   Future<bool> _loadProject(IOHandler ioHandler, Project project) async {
@@ -152,7 +147,6 @@ class _LandingPageState extends ConsumerState<LandingPage> {
     );
   }
 
-<<<<<<< Updated upstream
   Future<void> _clearCanvas() {
     return ref.read(toolBoxStateProvider.notifier).runAfterPendingToolEvents(
       () async {
@@ -162,13 +156,6 @@ class _LandingPageState extends ConsumerState<LandingPage> {
         await canvasStateNotifier.resetCanvasWithNewCommands([]);
       },
     );
-=======
-  Future<void> _clearCanvas() async {
-    ref.read(workspaceStateProvider.notifier).updateProject();
-    final canvasStateNotifier = ref.read(canvasStateProvider.notifier);
-    canvasStateNotifier.clearBackgroundImageAndResetDimensions();
-    await canvasStateNotifier.resetCanvasWithNewCommands([]);
->>>>>>> Stashed changes
   }
 
   Future<void> _openProject(
@@ -197,6 +184,17 @@ class _LandingPageState extends ConsumerState<LandingPage> {
           ToastUtils.showShortToast(message: 'Error: $err'),
       loading: () {},
     );
+    ref.listen(ProjectDatabase.provider, (_, next) {
+      if (next.hasValue && !next.isLoading) {
+        setState(() {
+          database = next.requireValue;
+          _loadProjects();
+        });
+      }
+    });
+    if (db.hasValue && _projects == null) {
+      _loadProjects();
+    }
     final ioHandler = ref.watch(IOHandler.provider);
     Project? latestModifiedProject;
     fileService = ref.watch(IFileService.provider);
@@ -209,7 +207,7 @@ class _LandingPageState extends ConsumerState<LandingPage> {
         actions: const [MainOverflowMenu()],
       ),
       body: FutureBuilder(
-        future: _getProjects(),
+        future: _projects,
         builder: (BuildContext context, AsyncSnapshot<List<Project>> snapshot) {
           if (snapshot.connectionState == ConnectionState.done &&
               snapshot.hasData) {
@@ -229,11 +227,7 @@ class _LandingPageState extends ConsumerState<LandingPage> {
                           _openProject(latestModifiedProject, ioHandler, ref);
                         } else {
                           await _clearCanvas();
-<<<<<<< Updated upstream
-                          _navigateToPocketPaint();
-=======
                           await _navigateToPocketPaint();
->>>>>>> Stashed changes
                         }
                       }),
                 ),
@@ -293,17 +287,12 @@ class _LandingPageState extends ConsumerState<LandingPage> {
             hint: localizations.menuLoadImage,
             onPressed: () async {
               await _clearCanvas();
-<<<<<<< Updated upstream
-              final bool imageLoaded =
-                  await ioHandler.loadImage(context, this, unsavedChanges: false);
-=======
               if (!context.mounted) return;
               final bool imageLoaded = await ioHandler.loadImage(
                 context,
                 this,
                 unsavedChanges: false,
               );
->>>>>>> Stashed changes
               if (imageLoaded && mounted) {
                 _navigateToPocketPaint();
               }
@@ -319,11 +308,7 @@ class _LandingPageState extends ConsumerState<LandingPage> {
             hint: localizations.menuNewImage,
             onPressed: () async {
               await _clearCanvas();
-<<<<<<< Updated upstream
-              _navigateToPocketPaint();
-=======
               await _navigateToPocketPaint();
->>>>>>> Stashed changes
             },
           ),
         ],

@@ -1,7 +1,10 @@
+import 'dart:async';
 import 'dart:io';
+import 'dart:math';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
 import 'package:filesize/filesize.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -738,4 +741,214 @@ void main() {
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
     },
   );
+
+  group('Projects loading', () {
+    Future<void> rebuildLandingPage(WidgetTester tester) async {
+      final platformDispatcher = tester.platformDispatcher;
+      addTearDown(platformDispatcher.clearPlatformBrightnessTestValue);
+      platformDispatcher.platformBrightnessTestValue =
+          platformDispatcher.platformBrightness == Brightness.light
+              ? Brightness.dark
+              : Brightness.light;
+      await tester.pump();
+    }
+
+    testWidgets(
+      'Should keep showing the projects when the landing page rebuilds',
+      (tester) async {
+        when(database.projectDAO).thenReturn(dao);
+        when(dao.getProjects()).thenAnswer((_) => Future.value(projects));
+        when(imageService.getProjectPreview(filePath))
+            .thenReturn(Result.ok(testFile.readAsBytesSync()));
+
+        await tester.pumpWidget(sut);
+        await tester.pumpAndSettle();
+        expect(find.byType(ProjectListTile), findsWidgets);
+
+        await rebuildLandingPage(tester);
+
+        expect(find.byType(CircularProgressIndicator), findsNothing);
+        expect(find.byType(ProjectListTile), findsWidgets);
+        verify(dao.getProjects()).called(1);
+      },
+    );
+
+    testWidgets(
+      'Should not restart loading the projects when the landing page rebuilds',
+      (tester) async {
+        final projectsCompleter = Completer<List<Project>>();
+        when(database.projectDAO).thenReturn(dao);
+        when(dao.getProjects()).thenAnswer((_) => projectsCompleter.future);
+        when(imageService.getProjectPreview(filePath))
+            .thenReturn(Result.ok(testFile.readAsBytesSync()));
+
+        await tester.pumpWidget(sut);
+        await tester.pump();
+        await tester.pump();
+        expect(find.byType(CircularProgressIndicator), findsOneWidget);
+
+        await rebuildLandingPage(tester);
+        await rebuildLandingPage(tester);
+
+        expect(find.byType(CircularProgressIndicator), findsOneWidget);
+        verify(dao.getProjects()).called(1);
+
+        projectsCompleter.complete(projects);
+        await tester.pumpAndSettle();
+
+        expect(find.byType(CircularProgressIndicator), findsNothing);
+        expect(find.byType(ProjectListTile), findsWidgets);
+      },
+    );
+
+    testWidgets(
+      'Should load the projects again on the next rebuild when loading failed',
+      (tester) async {
+        final failingProjectsCompleter = Completer<List<Project>>();
+        final projectsFutures = [
+          failingProjectsCompleter.future,
+          Future.value(projects),
+        ];
+        when(database.projectDAO).thenReturn(dao);
+        when(dao.getProjects()).thenAnswer((_) => projectsFutures.removeAt(0));
+        when(imageService.getProjectPreview(filePath))
+            .thenReturn(Result.ok(testFile.readAsBytesSync()));
+
+        await tester.pumpWidget(sut);
+        await tester.pump();
+        await tester.pump();
+        failingProjectsCompleter
+            .completeError(Exception('Could not load the projects'));
+        await tester.pump();
+        expect(find.byType(CircularProgressIndicator), findsOneWidget);
+        expect(find.byType(ProjectListTile), findsNothing);
+
+        await rebuildLandingPage(tester);
+        await tester.pumpAndSettle();
+
+        expect(find.byType(CircularProgressIndicator), findsNothing);
+        expect(find.byType(ProjectListTile), findsWidgets);
+        verify(dao.getProjects()).called(2);
+      },
+    );
+
+    testWidgets(
+      'Should load the projects again when the database is invalidated',
+      (tester) async {
+        final projectsFutures = [
+          Future.value(projects),
+          Future.value(projects.sublist(0, 2)),
+        ];
+        when(database.projectDAO).thenReturn(dao);
+        when(dao.getProjects()).thenAnswer((_) => projectsFutures.removeAt(0));
+        when(imageService.getProjectPreview(filePath))
+            .thenReturn(Result.ok(testFile.readAsBytesSync()));
+
+        await tester.pumpWidget(sut);
+        await tester.pumpAndSettle();
+        expect(find.byType(ProjectListTile), findsNWidgets(4));
+
+        ProviderScope.containerOf(tester.element(find.byType(App)))
+            .invalidate(ProjectDatabase.provider);
+        await tester.pumpAndSettle();
+
+        expect(find.byType(ProjectListTile), findsNWidgets(1));
+        verify(dao.getProjects()).called(2);
+      },
+    );
+  });
+
+  double contrast(Color a, Color b) {
+    final la = a.computeLuminance(), lb = b.computeLuminance();
+    return (max(la, lb) + 0.05) / (min(la, lb) + 0.05);
+  }
+
+  /// Contrast between the menu dots and the pixel painted right next to them.
+  Future<double> menuButtonContrast(WidgetTester tester, String menuKey) async {
+    final menuIcon = find.descendant(
+      of: find.byKey(Key(menuKey)),
+      matching: find.byIcon(Icons.more_vert),
+    );
+    final iconColor = tester.widget<Icon>(menuIcon).color ??
+        IconTheme.of(tester.element(menuIcon)).color!;
+    // The test font draws the icon as a filled 24px square, so look just
+    // outside of it.
+    final besideDots = tester.getCenter(menuIcon) + const Offset(15, 0);
+    final boundary = tester.renderObject<RenderRepaintBoundary>(
+      find.byKey(const Key('screen')),
+    );
+    final backdrop = await tester.runAsync(() async {
+      final screen = await boundary.toImage();
+      final pixels = (await screen.toByteData())!;
+      final offset =
+          (besideDots.dy.floor() * screen.width + besideDots.dx.floor()) * 4;
+      screen.dispose();
+      return Color.fromARGB(
+        255,
+        pixels.getUint8(offset),
+        pixels.getUint8(offset + 1),
+        pixels.getUint8(offset + 2),
+      );
+    });
+    return contrast(iconColor, backdrop!);
+  }
+
+  for (final brightness in Brightness.values) {
+    for (final drawing in {
+      'white': Colors.white,
+      'black': Colors.black,
+      'grey': Colors.grey,
+      'transparent': Colors.transparent,
+    }.entries) {
+      testWidgets(
+        'Should keep project menu buttons visible in ${brightness.name} mode '
+        'on a ${drawing.key} drawing',
+        (tester) async {
+          tester.view.physicalSize = const Size(402, 874);
+          tester.view.devicePixelRatio = 1;
+          addTearDown(tester.view.reset);
+          tester.platformDispatcher.platformBrightnessTestValue = brightness;
+          addTearDown(
+            tester.platformDispatcher.clearPlatformBrightnessTestValue,
+          );
+
+          // Same shape as the preview, so the drawing is behind the button.
+          final png = await tester.runAsync(() async {
+            final recorder = ui.PictureRecorder();
+            Canvas(recorder).drawColor(drawing.value, BlendMode.src);
+            final image = await recorder.endRecording().toImage(1340, 1000);
+            final data = await image.toByteData(format: ui.ImageByteFormat.png);
+            return data!.buffer.asUint8List();
+          });
+          when(database.projectDAO).thenReturn(dao);
+          when(dao.getProjects()).thenAnswer((_) => Future.value(projects));
+          when(imageService.getProjectPreview(filePath))
+              .thenReturn(Result.ok(png!));
+
+          await tester.pumpWidget(
+            RepaintBoundary(key: const Key('screen'), child: sut),
+          );
+          await tester.pumpAndSettle();
+          await tester.runAsync(
+            () => precacheImage(
+              MemoryImage(png),
+              tester.element(find.byType(AppBar)),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          expect(
+            await menuButtonContrast(tester, 'ProjectOverflowMenu Key0'),
+            greaterThanOrEqualTo(3.0),
+            reason: 'latest project preview',
+          );
+          expect(
+            await menuButtonContrast(tester, 'ProjectOverflowMenu Key1'),
+            greaterThanOrEqualTo(3.0),
+            reason: 'project list',
+          );
+        },
+      );
+    }
+  }
 }

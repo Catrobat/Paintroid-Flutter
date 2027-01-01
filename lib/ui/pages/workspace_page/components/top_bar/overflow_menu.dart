@@ -11,6 +11,7 @@ enum OverflowMenuOption {
   fullscreen,
   saveImage,
   saveProject,
+  share,
   loadImage,
   newImage;
 
@@ -26,6 +27,8 @@ enum OverflowMenuOption {
         return localizations.menuNewImage;
       case OverflowMenuOption.saveProject:
         return localizations.menuSaveProject;
+      case OverflowMenuOption.share:
+        return localizations.menuShare;
     }
   }
 }
@@ -67,6 +70,9 @@ class _OverflowMenuState extends ConsumerState<OverflowMenu> {
         break;
       case OverflowMenuOption.saveProject:
         ioHandler.saveProject(context);
+        break;
+      case OverflowMenuOption.share:
+        ioHandler.shareImage(context);
         break;
       case OverflowMenuOption.loadImage:
         ioHandler.loadImage(context, this);

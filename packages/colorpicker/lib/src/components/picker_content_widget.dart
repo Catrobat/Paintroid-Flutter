@@ -31,7 +31,7 @@ class PickerContentWidget extends ConsumerWidget {
 
     switch (mainPickerMode) {
       case MainPickerMode.grid:
-        return GridPickerWidget(onColorSelected: onColorChanged);
+        return GridPickerWidget(onColorSelected: onColorAndOpacityChanged);
       case MainPickerMode.advanced:
         return AdvancedPickerWidget(
             colorForPickers: colorForPickers,
