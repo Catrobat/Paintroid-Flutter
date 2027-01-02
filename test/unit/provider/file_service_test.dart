@@ -126,8 +126,9 @@ void main() async {
       final result = await sut.copyInApplicationDirectory(cat.path, 'Cat');
 
       expect(result.isOk(), true);
-      final name = directory.listSync().single.uri.pathSegments.last;
-      expect(name, 'Cat');
+      // On a case-sensitive file system, "cat" is still there as well.
+      final names = directory.listSync().map((e) => e.uri.pathSegments.last);
+      expect(names, contains('Cat'));
     });
 
     test('Should return a failure when the file is missing', () async {
