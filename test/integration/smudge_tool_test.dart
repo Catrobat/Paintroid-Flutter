@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:paintroid/app.dart';
+import 'package:paintroid/core/commands/command_implementation/graphic/smudge_command.dart';
 import 'package:paintroid/core/commands/command_manager/command_manager_provider.dart';
 import 'package:paintroid/core/models/catrobat_image.dart';
 import 'package:paintroid/core/providers/object/device_service.dart';
@@ -283,20 +284,33 @@ void main() {
       await g1.up();
       await tester.pump();
 
-      // Immediately start second smudge stroke from where the first smeared, while caching may be active
+      // Immediately start second smudge stroke from where the first smeared,
+      // dragging upward into an area the first stroke did not paint.
       final midRight = Offset.lerp(
         CanvasPosition.center,
         CanvasPosition.halfCenterRight,
-        0.5,
+        0.25,
       )!;
+      final unpaintedTarget = Offset(midRight.dx, CanvasPosition.halfTopCenter.dy);
       final g2 = await tester.startGesture(midRight);
       await tester.pump(const Duration(milliseconds: 16));
-      await g2.moveTo(CanvasPosition.halfCenterRight);
+      await g2.moveTo(unpaintedTarget);
       await tester.pump(const Duration(milliseconds: 16));
       await g2.up();
       await tester.pumpAndSettle();
 
       expect(UIInteraction.getUndoStackLength(), 3);
+      final commands = container.read(commandManagerProvider).undoStack;
+      expect(commands.last, isA<SmudgeCommand>());
+      final secondSmudge = commands.last as SmudgeCommand;
+      expect(secondSmudge.points.length, greaterThan(1));
+      expect(secondSmudge.points.last.dy, lessThan(secondSmudge.points.first.dy - 30));
+
+      final paintedBySecondStroke = await UIInteraction.getDrawnPixelColor(
+        secondSmudge.points.first.dx.round(),
+        CanvasPosition.centerY - 40,
+      );
+      expect(paintedBySecondStroke.a, greaterThan(0));
     });
   });
 }

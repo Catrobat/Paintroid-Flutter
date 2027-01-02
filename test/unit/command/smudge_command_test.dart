@@ -182,6 +182,69 @@ void main() {
       expect(reopenedBytes, equals(liveBytes));
     });
 
+    test('round-cap live vs reopened scaled pixels match across partial-alpha boundary',
+        () async {
+      final sourceImage = await createNonuniformImage(40, 40);
+      final byteData =
+          await sourceImage.toByteData(format: ui.ImageByteFormat.rawStraightRgba);
+      final snapshotBytes = byteData!.buffer.asUint8List();
+
+      final commandManager = CommandManager();
+      final canvasData = CanvasStateData(
+        size: const Size(40, 40),
+        cachedImage: sourceImage,
+        snapshotRgbaBytes: snapshotBytes,
+        commandManager: commandManager,
+        graphicFactory: const GraphicFactory(),
+      );
+
+      final tool = SmudgeTool(
+        commandFactory: const CommandFactory(),
+        commandManager: commandManager,
+        graphicFactory: const GraphicFactory(),
+        canvasStateProvider: _FakeCanvasStateProvider(canvasData),
+        optionsStateProvider: _FakeSmudgeOptionsProvider(
+          const SmudgeToolOptionsStateData(pressure: 85, drag: 40),
+        ),
+        type: ToolType.SMUDGE,
+      );
+
+      final paint = Paint()
+        ..strokeWidth = 17
+        ..strokeCap = StrokeCap.round;
+
+      tool.onDown(const Offset(20.4, 20.6), paint);
+      tool.onDrag(const Offset(34.4, 20.6), paint);
+      tool.onUp(const Offset(34.4, 20.6), paint);
+
+      final original = commandManager.undoStack.single as SmudgeCommand;
+      final restored = Command.fromJson(original.toJson()) as SmudgeCommand;
+
+      final imgLive = await renderCommandToImage(
+        original,
+        prepare: false,
+        width: 40,
+        height: 40,
+      );
+      final imgReopened = await renderCommandToImage(
+        restored,
+        prepare: true,
+        width: 40,
+        height: 40,
+      );
+
+      final liveBytes =
+          (await imgLive.toByteData(format: ui.ImageByteFormat.rawRgba))!
+              .buffer
+              .asUint8List();
+      final reopenedBytes =
+          (await imgReopened.toByteData(format: ui.ImageByteFormat.rawRgba))!
+              .buffer
+              .asUint8List();
+
+      expect(reopenedBytes, equals(liveBytes));
+    });
+
     test('runtimePicture fallback renders identically to prepareForRuntime image',
         () async {
       final sourceImage = await createNonuniformImage(40, 40);

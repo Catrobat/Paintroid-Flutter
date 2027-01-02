@@ -4,6 +4,8 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:paintroid/core/commands/command_implementation/graphic/path_command.dart';
+import 'package:paintroid/core/commands/command_manager/command_manager_provider.dart';
 import 'package:paintroid/core/enums/tool_types.dart';
 import 'package:paintroid/core/localization/app_localizations.dart';
 import 'package:paintroid/core/providers/object/device_service.dart';
@@ -131,6 +133,46 @@ void main() {
             'Move your finger on the image on different drawings to smudge them.'),
         findsOneWidget,
       );
+    });
+
+    testWidgets(
+        'pinch zoom during buffered stroke discards buffered gesture and retains prior completed brush stroke',
+        (WidgetTester tester) async {
+      await tester.pumpWidget(createWorkspaceTestApp());
+      await tester.pumpAndSettle();
+
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(WorkspacePage)),
+      );
+      final commandManager = container.read(commandManagerProvider);
+
+      final canvasFinder = find.byKey(const ValueKey('CanvasPainter'));
+      final canvasCenter = tester.getCenter(canvasFinder);
+
+      // Stroke A: completed Brush stroke (triggers updateCachedImage)
+      final g1 = await tester.startGesture(canvasCenter);
+      await tester.pump(const Duration(milliseconds: 16));
+      await g1.moveTo(canvasCenter + const Offset(20, 0));
+      await tester.pump(const Duration(milliseconds: 16));
+      await g1.up();
+      await tester.pump();
+
+      expect(commandManager.undoStack.length, 1);
+      expect(commandManager.undoStack.first, isA<PathCommand>());
+
+      // Stroke B: starts while Stroke A is still caching, then 2nd finger triggers zoom cancel
+      final g2Finger1 = await tester.startGesture(canvasCenter + const Offset(0, 40));
+      await tester.pump();
+      final g2Finger2 = await tester.startGesture(canvasCenter + const Offset(40, 40));
+      await tester.pump();
+
+      await g2Finger1.up();
+      await g2Finger2.up();
+      await tester.pumpAndSettle();
+
+      // Completed Brush stroke A and its command history must remain intact
+      expect(commandManager.undoStack.length, 1);
+      expect(commandManager.undoStack.first, isA<PathCommand>());
     });
   });
 }

@@ -40,6 +40,7 @@ class _DrawingCanvasState extends ConsumerState<DrawingCanvas> {
   Offset _lastPointerUpPosition = Offset.zero;
   bool _isCachingInProgress = false;
   bool _isBufferingStroke = false;
+  bool _hasDispatchedActiveStroke = false;
   final List<_BufferedStroke> _bufferedStrokes = [];
 
   void _resetCanvasScale({bool fitToScreen = false}) =>
@@ -65,7 +66,10 @@ class _DrawingCanvasState extends ConsumerState<DrawingCanvas> {
     if (_pointersOnScreen >= 2) {
       _isZooming = true;
       _clearBufferedStroke();
-      _toolBoxStateNotifier.didSwitchToZooming();
+      if (_hasDispatchedActiveStroke) {
+        _hasDispatchedActiveStroke = false;
+        _toolBoxStateNotifier.didSwitchToZooming();
+      }
     }
   }
 
@@ -82,6 +86,7 @@ class _DrawingCanvasState extends ConsumerState<DrawingCanvas> {
       _isCachingInProgress = false;
       while (_bufferedStrokes.isNotEmpty && !_isCachingInProgress) {
         final nextStroke = _bufferedStrokes.removeAt(0);
+        _hasDispatchedActiveStroke = true;
         _toolBoxStateNotifier.didTapDown(nextStroke.downPoint);
         for (final dragPoint in nextStroke.dragPoints) {
           _toolBoxStateNotifier.didDrag(dragPoint);
@@ -102,6 +107,7 @@ class _DrawingCanvasState extends ConsumerState<DrawingCanvas> {
   }
 
   void _finalizeStroke(Offset canvasUpPoint) {
+    _hasDispatchedActiveStroke = false;
     _toolBoxStateNotifier.didTapUp(canvasUpPoint);
     ref.read(canvasPainterProvider.notifier).repaint();
     final currentTool = ref.read(toolBoxStateProvider).currentTool;
@@ -130,6 +136,7 @@ class _DrawingCanvasState extends ConsumerState<DrawingCanvas> {
 
     if (_pointersOnScreen == 0 &&
         ref.read(toolBoxStateProvider).currentTool.type == ToolType.PIPETTE) {
+      _hasDispatchedActiveStroke = false;
       _toolBoxStateNotifier.didTapUp(_globalToCanvas(_lastPointerUpPosition));
     }
   }
@@ -154,6 +161,7 @@ class _DrawingCanvasState extends ConsumerState<DrawingCanvas> {
           }
           return;
         }
+        _hasDispatchedActiveStroke = true;
         _toolBoxStateNotifier.didTapDown(canvasPoint);
       }
     }
@@ -226,6 +234,7 @@ class _DrawingCanvasState extends ConsumerState<DrawingCanvas> {
             ref.read(toolBoxStateProvider).currentTool.type ==
                 ToolType.PIPETTE) {
           _focalPointNotifier.value = event.localPosition;
+          _hasDispatchedActiveStroke = true;
           _toolBoxStateNotifier.didTapDown(_globalToCanvas(event.position));
         }
       },

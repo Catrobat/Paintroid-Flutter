@@ -192,6 +192,13 @@ class SmudgeTool extends Tool {
     return (startX: startX, startY: startY);
   }
 
+  bool _isInsideRoundCap(int px, int py, int patchSize) {
+    final double halfSize = patchSize / 2.0;
+    final double dx = (px + 0.5) - halfSize;
+    final double dy = (py + 0.5) - halfSize;
+    return dx * dx + dy * dy <= halfSize * halfSize;
+  }
+
   Uint8List? _extractMaskedPatch({
     required Uint8List snapshotBytes,
     required int canvasWidth,
@@ -201,8 +208,6 @@ class SmudgeTool extends Tool {
     required ui.StrokeCap strokeCap,
   }) {
     final Uint8List patch = Uint8List(patchSize * patchSize * 4);
-    final double halfSize = patchSize / 2.0;
-    final double radiusSquared = halfSize * halfSize;
     final origin = _patchOrigin(center, patchSize);
     final int startX = origin.startX;
     final int startY = origin.startY;
@@ -211,13 +216,9 @@ class SmudgeTool extends Tool {
     bool hasOpaquePixel = false;
 
     for (int py = 0; py < patchSize; py++) {
-      final double dy = (py + 0.5) - halfSize;
       final int cy = startY + py;
       for (int px = 0; px < patchSize; px++) {
-        if (isRound) {
-          final double dx = (px + 0.5) - halfSize;
-          if (dx * dx + dy * dy > radiusSquared) continue;
-        }
+        if (isRound && !_isInsideRoundCap(px, py, patchSize)) continue;
         final int cx = startX + px;
         if (cx < 0 || cx >= canvasWidth || cy < 0 || cy >= canvasHeight) {
           continue;
@@ -256,18 +257,9 @@ class SmudgeTool extends Tool {
     final canvas = graphicFactory.createCanvasWithRecorder(recorder);
     final origin = _patchOrigin(center, patchSize);
 
-    if (strokeCap == ui.StrokeCap.round) {
-      canvas.clipPath(
-        ui.Path()
-          ..addOval(
-            ui.Rect.fromLTWH(0, 0, patchSize.toDouble(), patchSize.toDouble()),
-          ),
-      );
-    } else {
-      canvas.clipRect(
-        ui.Rect.fromLTWH(0, 0, patchSize.toDouble(), patchSize.toDouble()),
-      );
-    }
+    canvas.clipRect(
+      ui.Rect.fromLTWH(0, 0, patchSize.toDouble(), patchSize.toDouble()),
+    );
 
     final bool hasImages =
         canvasState.backgroundImage != null || canvasState.cachedImage != null;
@@ -301,6 +293,9 @@ class SmudgeTool extends Tool {
         );
       }
       canvas.restore();
+      if (strokeCap == ui.StrokeCap.round) {
+        _clearOutsideRoundCap(canvas, patchSize);
+      }
     } else {
       for (int py = 0; py < patchSize; py++) {
         for (int px = 0; px < patchSize; px++) {
@@ -323,5 +318,43 @@ class SmudgeTool extends Tool {
     }
 
     return recorder.endRecording();
+  }
+
+  void _clearOutsideRoundCap(ui.Canvas canvas, int patchSize) {
+    final clearPaint = ui.Paint()..blendMode = ui.BlendMode.clear;
+    for (int py = 0; py < patchSize; py++) {
+      int firstInside = patchSize;
+      int lastInside = -1;
+      for (int px = 0; px < patchSize; px++) {
+        if (_isInsideRoundCap(px, py, patchSize)) {
+          if (firstInside == patchSize) firstInside = px;
+          lastInside = px;
+        }
+      }
+      if (lastInside < firstInside) {
+        canvas.drawRect(
+          ui.Rect.fromLTWH(0, py.toDouble(), patchSize.toDouble(), 1),
+          clearPaint,
+        );
+      } else {
+        if (firstInside > 0) {
+          canvas.drawRect(
+            ui.Rect.fromLTWH(0, py.toDouble(), firstInside.toDouble(), 1),
+            clearPaint,
+          );
+        }
+        if (lastInside + 1 < patchSize) {
+          canvas.drawRect(
+            ui.Rect.fromLTWH(
+              (lastInside + 1).toDouble(),
+              py.toDouble(),
+              (patchSize - (lastInside + 1)).toDouble(),
+              1,
+            ),
+            clearPaint,
+          );
+        }
+      }
+    }
   }
 }
