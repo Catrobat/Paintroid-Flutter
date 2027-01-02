@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:image/image.dart' as img;
 
 import 'package:paintroid/core/commands/command_implementation/command.dart';
 import 'package:paintroid/core/commands/command_implementation/graphic/clipboard_command.dart';
@@ -18,24 +19,61 @@ import 'package:paintroid/core/models/catrobat_image.dart';
 import 'package:paintroid/core/backward_compatibility/models/models.dart';
 import 'package:paintroid/core/backward_compatibility/legacy_model_parser.dart';
 
+class LegacyTransformResult {
+  final CatrobatImage image;
+  final bool hasUnsupportedCommands;
+
+  LegacyTransformResult(this.image, this.hasUnsupportedCommands);
+}
+
 class LegacyModelTransformer {
-  static CatrobatImage transform(LegacyCommandManagerModel model) {
+  static LegacyTransformResult transformWithFallback(
+    LegacyCommandManagerModel model,
+  ) {
     int width = 800;
     int height = 600;
+    bool hasUnsupportedCommands = false;
+
+    Map? findDimensionCommand(dynamic cmd) {
+      if (cmd is Map) {
+        if (cmd['type'] == 'SetDimensionCommand') {
+          return cmd;
+        }
+        if (cmd['type'] == 'CompositeCommand') {
+          final subCommands = cmd['commands'] as List<dynamic>?;
+          if (subCommands != null) {
+            for (final sub in subCommands) {
+              final found = findDimensionCommand(sub);
+              if (found != null) return found;
+            }
+          }
+        }
+      }
+      return null;
+    }
 
     final initial = model.initialCommand;
-    if (initial is Map && initial['type'] == 'SetDimensionCommand') {
-      width = initial['width'] as int;
-      height = initial['height'] as int;
+    final dimensionCmd = findDimensionCommand(initial);
+    if (dimensionCmd != null) {
+      width = dimensionCmd['width'] as int;
+      height = dimensionCmd['height'] as int;
     }
 
     final List<Command> commands = [];
 
-    for (final legacyCmd in model.commands) {
-      if (legacyCmd is! Map) continue;
+    void processCommand(dynamic legacyCmd, {bool isInitial = false}) {
+      if (legacyCmd is! Map) {
+        return;
+      }
 
       final type = legacyCmd['type'] as String;
       switch (type) {
+        case 'CompositeCommand':
+          final subCmds = legacyCmd['commands'] as List<dynamic>;
+          for (final subCmd in subCmds) {
+            processCommand(subCmd, isInitial: isInitial);
+          }
+          break;
         case 'PathCommand':
           final legacyPaint = legacyCmd['paint'] as LegacyPaint;
           final legacyPath = legacyCmd['path'] as LegacySerializablePath;
@@ -49,10 +87,19 @@ class LegacyModelTransformer {
 
         case 'PointCommand':
           final legacyPaint = legacyCmd['paint'] as LegacyPaint;
-          final legacyPoint = legacyCmd['point'] as LegacyPointF;
+          final legacyPoint = legacyCmd['point'];
+          double x = 0.0;
+          double y = 0.0;
+          if (legacyPoint is LegacyPoint) {
+            x = legacyPoint.x.toDouble();
+            y = legacyPoint.y.toDouble();
+          } else if (legacyPoint is LegacyPointF) {
+            x = legacyPoint.x;
+            y = legacyPoint.y;
+          }
           final path = PathWithActionHistory();
-          path.moveTo(legacyPoint.x, legacyPoint.y);
-          path.lineTo(legacyPoint.x, legacyPoint.y);
+          path.moveTo(x, y);
+          path.lineTo(x, y);
           commands.add(PathCommand(path, _transformPaint(legacyPaint)));
           break;
 
@@ -104,7 +151,7 @@ class LegacyModelTransformer {
           final boxWidth = legacyCmd['width'] as double;
           final rotation = legacyCmd['rotation'] as double;
 
-          final imageWidth = _getPngWidth(bitmapBytes);
+          final imageWidth = _getPngWidth(bitmapBytes).toDouble();
           final scale = imageWidth > 0 ? boxWidth / imageWidth : 1.0;
           final offset = Offset(
             coordinates.x.toDouble(),
@@ -138,9 +185,11 @@ class LegacyModelTransformer {
 
           final boxWidth = rect.right - rect.left;
           final boxHeight = rect.bottom - rect.top;
+          final double pointX = (legacyCmd['pointX'] as num).toDouble();
+          final double pointY = (legacyCmd['pointY'] as num).toDouble();
           final center = Offset(
-            (rect.left + rect.right) / 2,
-            (rect.top + rect.bottom) / 2,
+            pointX + (rect.left + rect.right) / 2,
+            pointY + (rect.top + rect.bottom) / 2,
           );
           final paint = _transformPaint(legacyPaint);
           final style = _mapShapeStyle(legacyPaint.style);
@@ -210,10 +259,18 @@ class LegacyModelTransformer {
                 rotation,
                 center,
                 style,
-                boxWidth,
-                boxHeight,
+                boxWidth / 2,
+                boxHeight / 2,
               ),
             );
+          } else {
+            hasUnsupportedCommands = true;
+          }
+          break;
+
+        case 'AddEmptyLayerCommand':
+          if (!isInitial) {
+            hasUnsupportedCommands = true;
           }
           break;
 
@@ -234,12 +291,27 @@ class LegacyModelTransformer {
           }
           break;
 
-        case 'AddEmptyLayerCommand':
+        case 'LoadCommand':
+          final bitmapBytes = legacyCmd['bitmap'] as Uint8List;
+          final paint = Paint()..color = Colors.black;
+          final imgW = _getPngWidth(bitmapBytes).toDouble();
+          final imgH = _getPngHeight(bitmapBytes).toDouble();
+          final halfW = imgW > 0 ? imgW / 2.0 : width / 2.0;
+          final halfH = imgH > 0 ? imgH / 2.0 : height / 2.0;
+          commands.add(
+            ClipboardCommand(paint, bitmapBytes, Offset(halfW, halfH), 1.0, 0.0),
+          );
+          break;
+
+        case 'SmudgePathCommand':
+        case 'FillCommand':
+        case 'ClippingCommand':
         case 'SelectLayerCommand':
         case 'RemoveLayerCommand':
         case 'MergeLayersCommand':
         case 'ReorderLayersCommand':
         case 'LayerOpacityCommand':
+          hasUnsupportedCommands = true;
           break;
 
         case 'RotateCommand':
@@ -281,6 +353,7 @@ class LegacyModelTransformer {
               (p) => Offset(p.dx, currentH - p.dy),
               swapSize: false,
               mapAngle: (a) => -a,
+              flipDirection: img.Flip.vertical,
             );
           } else if (flipDirection == 1) {
             _transformAccumulatedCommands(
@@ -288,6 +361,7 @@ class LegacyModelTransformer {
               (p) => Offset(currentW - p.dx, p.dy),
               swapSize: false,
               mapAngle: (a) => -a,
+              flipDirection: img.Flip.horizontal,
             );
           }
           break;
@@ -314,11 +388,17 @@ class LegacyModelTransformer {
           final double scaleX = width > 0 ? newWidth / width : 1.0;
           final double scaleY = height > 0 ? newHeight / height : 1.0;
 
+          final bool isUniformScale = (scaleX - scaleY).abs() < 0.001;
+          if (!isUniformScale && commands.any((cmd) => cmd is ClipboardCommand)) {
+            hasUnsupportedCommands = true;
+          }
+
           _transformAccumulatedCommands(
             commands,
             (p) => Offset(p.dx * scaleX, p.dy * scaleY),
             swapSize: false,
             mapAngle: (a) => a,
+            mapScale: isUniformScale ? (s) => s * scaleX : null,
           );
           width = newWidth;
           height = newHeight;
@@ -328,27 +408,69 @@ class LegacyModelTransformer {
           commands.clear();
           break;
 
+        case 'SetDimensionCommand':
+          break;
+
+
+
         default:
+          hasUnsupportedCommands = true;
           break;
       }
     }
 
-    return CatrobatImage(
+    // 2. Map all native commands
+    if (initial != null) {
+      processCommand(initial, isInitial: true);
+    }
+    for (final legacyCmd in model.commands.reversed) {
+      processCommand(legacyCmd);
+    }
+
+    final image = CatrobatImage(
       commands,
       width,
       height,
       '',
     );
+
+    return LegacyTransformResult(
+      image,
+      model.hasUnsupportedCommands || hasUnsupportedCommands,
+    );
+  }
+
+  static CatrobatImage transform(LegacyCommandManagerModel model) {
+    return transformWithFallback(model).image;
+  }
+
+  static T _safeEnum<T>(int index, List<T> values, T defaultValue) {
+    if (index >= 0 && index < values.length) {
+      return values[index];
+    }
+    return defaultValue;
   }
 
   static Paint _transformPaint(LegacyPaint legacy) {
     final paint = Paint()
       ..color = Color(legacy.color).withAlpha(legacy.alpha)
       ..strokeWidth = legacy.strokeWidth
-      ..strokeCap = StrokeCap.values[legacy.strokeCap]
+      ..strokeCap = _safeEnum(
+        legacy.strokeCap,
+        StrokeCap.values,
+        StrokeCap.round,
+      )
       ..isAntiAlias = legacy.isAntiAlias
-      ..style = PaintingStyle.values[legacy.style]
-      ..strokeJoin = StrokeJoin.values[legacy.strokeJoin];
+      ..style = _safeEnum(
+        legacy.style,
+        PaintingStyle.values,
+        PaintingStyle.stroke,
+      )
+      ..strokeJoin = _safeEnum(
+        legacy.strokeJoin,
+        StrokeJoin.values,
+        StrokeJoin.round,
+      );
 
     if (legacy.alpha == 0) {
       paint.blendMode = BlendMode.clear;
@@ -422,6 +544,18 @@ class LegacyModelTransformer {
     return byteData.getUint32(0, Endian.big);
   }
 
+  static int _getPngHeight(Uint8List pngBytes) {
+    if (pngBytes.length < 24) return 0;
+    if (pngBytes[0] != 0x89 ||
+        pngBytes[1] != 0x50 ||
+        pngBytes[2] != 0x4E ||
+        pngBytes[3] != 0x47) {
+      return 0;
+    }
+    final byteData = ByteData.sublistView(pngBytes, 20, 24);
+    return byteData.getUint32(0, Endian.big);
+  }
+
   static Offset _rotateAndShift(
     double x,
     double y,
@@ -443,6 +577,8 @@ class LegacyModelTransformer {
     Offset Function(Offset) mapOffset, {
     required bool swapSize,
     required double Function(double) mapAngle,
+    double Function(double)? mapScale,
+    img.Flip? flipDirection,
   }) {
     for (int i = 0; i < commands.length; i++) {
       final cmd = commands[i];
@@ -469,11 +605,21 @@ class LegacyModelTransformer {
           version: cmd.version,
         );
       } else if (cmd is ClipboardCommand) {
+        Uint8List newBytes = cmd.imageData;
+        if (flipDirection != null && cmd.imageData.isNotEmpty) {
+          try {
+            final decoded = img.decodeImage(cmd.imageData);
+            if (decoded != null) {
+              final flipped = img.flip(decoded, flipDirection);
+              newBytes = Uint8List.fromList(img.encodePng(flipped));
+            }
+          } catch (_) {}
+        }
         commands[i] = ClipboardCommand(
           cmd.paint,
-          cmd.imageData,
+          newBytes,
           mapOffset(cmd.offset),
-          cmd.scale,
+          mapScale != null ? mapScale(cmd.scale) : cmd.scale,
           mapAngle(cmd.rotation),
           version: cmd.version,
         );

@@ -4,6 +4,8 @@ import 'dart:typed_data';
 class KryoReader {
   final Uint8List _bytes;
   int _position = 0;
+  final Map<int, String> dynamicClassMap = {};
+  int nextDynamicClassId = 56;
 
   KryoReader(this._bytes);
 
@@ -155,24 +157,96 @@ class KryoReader {
   }
 
   String? readString() {
-    final int length = readVarInt(true);
-    if (length == 0) {
-      return null;
+    if (!hasRemaining) {
+      throw RangeError(
+        'Index out of bounds: Attempted to read past the end of the byte stream.',
+      );
     }
-    if (length == 1) {
-      return '';
+    final int firstByte = _bytes[_position];
+    final bool isUtf8OrSpecial = (firstByte & 0x80) != 0;
+
+    if (!isUtf8OrSpecial) {
+      // ASCII Optimized string (no length byte, ends with MSB-set character)
+      final List<int> asciiBytes = [];
+      bool terminated = false;
+      while (hasRemaining) {
+        final int b = readByte();
+        if ((b & 0x80) == 0) {
+          asciiBytes.add(b);
+        } else {
+          asciiBytes.add(b & 0x7F);
+          terminated = true;
+          break;
+        }
+      }
+      if (!terminated) {
+        throw RangeError(
+          'Truncated ASCII string: missing terminating MSB-set byte.',
+        );
+      }
+      return ascii.decode(asciiBytes);
+    } else {
+      // Null, empty, or UTF-8 string
+      final int first = readByte();
+      int result = first & 0x3F;
+      if ((first & 0x40) != 0) {
+        int shift = 6;
+        bool terminated = false;
+        while (hasRemaining) {
+          final int b = readByte();
+          result |= (b & 0x7F) << shift;
+          if ((b & 0x80) == 0) {
+            terminated = true;
+            break;
+          }
+          shift += 7;
+        }
+        if (!terminated) {
+          throw RangeError('Unterminated string length varint.');
+        }
+      }
+
+      final int charCount = result;
+      if (charCount == 0) {
+        return null;
+      }
+      if (charCount == 1) {
+        return '';
+      }
+
+      final int targetCharCount = charCount - 1;
+      final List<int> codeUnits = [];
+
+      while (codeUnits.length < targetCharCount && hasRemaining) {
+        final int b = readByte();
+        if ((b & 0x80) == 0) {
+          codeUnits.add(b);
+        } else if ((b & 0xE0) == 0xC0) {
+          if (!hasRemaining) {
+            throw RangeError('Incomplete UTF-8 sequence');
+          }
+          final int b2 = readByte();
+          final int codeUnit = ((b & 0x1F) << 6) | (b2 & 0x3F);
+          codeUnits.add(codeUnit);
+        } else if ((b & 0xF0) == 0xE0) {
+          if (remaining < 2) {
+            throw RangeError('Incomplete UTF-8 sequence');
+          }
+          final int b2 = readByte();
+          final int b3 = readByte();
+          final int codeUnit =
+              ((b & 0x0F) << 12) | ((b2 & 0x3F) << 6) | (b3 & 0x3F);
+          codeUnits.add(codeUnit);
+        } else {
+          codeUnits.add(b);
+        }
+      }
+
+      if (codeUnits.length < targetCharCount) {
+        throw RangeError('Premature end of string data');
+      }
+
+      return String.fromCharCodes(codeUnits);
     }
-
-    final int charCount = length - 1;
-    final bytes = readBytes(charCount);
-
-    if (bytes.isNotEmpty && (bytes.last & 0x80) != 0) {
-      final List<int> decodedBytes = List<int>.from(bytes);
-      decodedBytes[decodedBytes.length - 1] &= 0x7F;
-      return ascii.decode(decodedBytes);
-    }
-
-    return utf8.decode(bytes);
   }
 }
-

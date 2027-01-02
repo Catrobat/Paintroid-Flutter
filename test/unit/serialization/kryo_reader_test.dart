@@ -97,10 +97,10 @@ void main() {
       () {
         // String format tests including ASCII optimization MSB mask
         final bytes = Uint8List.fromList([
-          0x00, // null
-          0x01, // empty string
-          0x04, 0x43, 0x61, 0xF4, // "Cat" (MSB set on 't': 0xF4)
-          0x05, 0x44, 0x61, 0x72, 0x74, // "Dart" (standard)
+          0x80, // null (Kryo 5 format)
+          0x81, // empty string (Kryo 5 format)
+          0x43, 0x61, 0xF4, // "Cat" (ASCII optimized: MSB set on 't')
+          0x85, 0x44, 0x61, 0x72, 0x74, // "Dart" (Kryo 5 UTF-8/standard format)
         ]);
         final reader = KryoReader(bytes);
 
@@ -110,6 +110,22 @@ void main() {
         expect(reader.readString(), equals('Dart'));
       },
     );
+
+    test('readString should throw RangeError on EOF', () {
+      final bytes = Uint8List.fromList([]);
+      final reader = KryoReader(bytes);
+
+      expect(() => reader.readString(), throwsRangeError);
+    });
+
+    test('readString should decode multi-byte UTF-8 characters correctly', () {
+      // 0x82 -> charCount = 2 (1 UTF-16 char), 0xC3 0xA9 -> 'é', 0x80 -> null string
+      final bytes = Uint8List.fromList([0x82, 0xC3, 0xA9, 0x80]);
+      final reader = KryoReader(bytes);
+
+      expect(reader.readString(), equals('é'));
+      expect(reader.readString(), isNull);
+    });
   });
 }
 
