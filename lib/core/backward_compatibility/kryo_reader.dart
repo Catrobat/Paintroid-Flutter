@@ -215,45 +215,38 @@ class KryoReader {
       }
 
       final int targetCharCount = charCount - 1;
-      final List<int> bytes = [];
-      int charsRead = 0;
+      final List<int> codeUnits = [];
 
-      while (charsRead < targetCharCount && hasRemaining) {
+      while (codeUnits.length < targetCharCount && hasRemaining) {
         final int b = readByte();
-        bytes.add(b);
         if ((b & 0x80) == 0) {
-          charsRead += 1;
+          codeUnits.add(b);
         } else if ((b & 0xE0) == 0xC0) {
           if (!hasRemaining) {
             throw RangeError('Incomplete UTF-8 sequence');
           }
-          bytes.add(readByte());
-          charsRead += 1;
+          final int b2 = readByte();
+          final int codeUnit = ((b & 0x1F) << 6) | (b2 & 0x3F);
+          codeUnits.add(codeUnit);
         } else if ((b & 0xF0) == 0xE0) {
           if (remaining < 2) {
             throw RangeError('Incomplete UTF-8 sequence');
           }
-          bytes.add(readByte());
-          bytes.add(readByte());
-          charsRead += 1;
-        } else if ((b & 0xF8) == 0xF0) {
-          if (remaining < 3) {
-            throw RangeError('Incomplete UTF-8 sequence');
-          }
-          bytes.add(readByte());
-          bytes.add(readByte());
-          bytes.add(readByte());
-          charsRead += 2;
+          final int b2 = readByte();
+          final int b3 = readByte();
+          final int codeUnit =
+              ((b & 0x0F) << 12) | ((b2 & 0x3F) << 6) | (b3 & 0x3F);
+          codeUnits.add(codeUnit);
         } else {
-          charsRead += 1;
+          codeUnits.add(b);
         }
       }
 
-      if (charsRead < targetCharCount) {
+      if (codeUnits.length < targetCharCount) {
         throw RangeError('Premature end of string data');
       }
 
-      return utf8.decode(bytes, allowMalformed: true);
+      return String.fromCharCodes(codeUnits);
     }
   }
 }

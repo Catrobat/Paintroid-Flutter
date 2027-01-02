@@ -21,15 +21,15 @@ class LegacyPaint {
     required this.alpha,
   });
 
-  factory LegacyPaint.deserialize(KryoReader reader) {
+  factory LegacyPaint.deserialize(KryoReader reader, {int version = 0}) {
     final color = reader.readInt32();
     final strokeWidth = reader.readFloat();
     final strokeCap = reader.readInt32();
     final isAntiAlias = reader.readBoolean();
     final style = reader.readInt32();
     final strokeJoin = reader.readInt32();
-    final hadFilter = reader.readBoolean();
-    final alpha = reader.readInt32();
+    final hadFilter = version > 1 ? reader.readBoolean() : false;
+    final alpha = version > 1 ? reader.readInt32() : ((color >> 24) & 0xFF);
 
     return LegacyPaint(
       color: color,

@@ -80,7 +80,7 @@ class KryoClassRegistry {
     return className;
   }
 
-  static dynamic readClassAndObject(KryoReader reader) {
+  static dynamic readClassAndObject(KryoReader reader, {int version = 0}) {
     final String? className = readClassName(reader);
     if (className == null) {
       return null;
@@ -94,7 +94,7 @@ class KryoClassRegistry {
       case 'RectF':
         return LegacyRectF.deserialize(reader);
       case 'Paint':
-        return LegacyPaint.deserialize(reader);
+        return LegacyPaint.deserialize(reader, version: version);
       case 'ColorHistory':
         return LegacyColorHistory.deserialize(reader);
       case 'FloatArray':

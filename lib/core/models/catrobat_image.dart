@@ -81,7 +81,10 @@ class CatrobatImage {
         reader.position = 0;
       }
 
-      final legacyModel = LegacyCommandManagerModel.deserialize(reader);
+      final legacyModel = LegacyCommandManagerModel.deserialize(
+        reader,
+        version: version,
+      );
       final transformResult = LegacyModelTransformer.transformWithFallback(
         legacyModel,
       );
@@ -91,7 +94,6 @@ class CatrobatImage {
         image.width,
         image.height,
         image.backgroundImage,
-        version: version > 0 ? version : image.version,
       );
       resultImage.hasUnsupportedCommands = transformResult.hasUnsupportedCommands;
       return resultImage;

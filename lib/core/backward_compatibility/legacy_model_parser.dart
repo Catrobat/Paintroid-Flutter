@@ -17,7 +17,10 @@ class LegacyCommandManagerModel {
     this.hasUnsupportedCommands = false,
   });
 
-  factory LegacyCommandManagerModel.deserialize(KryoReader reader) {
+  factory LegacyCommandManagerModel.deserialize(
+    KryoReader reader, {
+    int version = 0,
+  }) {
     developer.log('LEGACY_MODEL_PARSER: Starting deserialization at position ${reader.position}', name: 'Paintroid.Legacy');
     
     final String? initClassName = KryoClassRegistry.readClassName(reader);
@@ -30,9 +33,14 @@ class LegacyCommandManagerModel {
     
     developer.log('LEGACY_MODEL_PARSER: initialCommand class: $initClassName', name: 'Paintroid.Legacy');
     bool truncated = false;
-    final dynamic initialCommand = _deserializeCommand(initClassName, reader, (isTruncated) {
-      truncated = isTruncated;
-    });
+    final dynamic initialCommand = _deserializeCommand(
+      initClassName,
+      reader,
+      onTruncated: (isTruncated) {
+        truncated = isTruncated;
+      },
+      version: version,
+    );
 
     final List<dynamic> commands = [];
     int size = 0;
@@ -53,9 +61,16 @@ class LegacyCommandManagerModel {
       try {
         final String? className = KryoClassRegistry.readClassName(reader);
         if (className != null && !className.startsWith('UnknownCommand_')) {
-          commands.add(_deserializeCommand(className, reader, (isTruncated) {
-            truncated = isTruncated;
-          }));
+          commands.add(
+            _deserializeCommand(
+              className,
+              reader,
+              onTruncated: (isTruncated) {
+                truncated = isTruncated;
+              },
+              version: version,
+            ),
+          );
         } else {
           developer.log('LEGACY_MODEL_PARSER: Command $i class name was null or unknown', name: 'Paintroid.Legacy');
           truncated = true;
@@ -86,9 +101,10 @@ class LegacyCommandManagerModel {
 
   static dynamic _deserializeCommand(
     String className,
-    KryoReader reader, [
+    KryoReader reader, {
     void Function(bool)? onTruncated,
-  ]) {
+    int version = 0,
+  }) {
     switch (className) {
       case 'SetDimensionCommand':
         final int width = reader.readInt32();
@@ -99,7 +115,7 @@ class LegacyCommandManagerModel {
           'height': height,
         };
       case 'PathCommand':
-        final paint = LegacyPaint.deserialize(reader);
+        final paint = LegacyPaint.deserialize(reader, version: version);
         final path = LegacySerializablePath.deserialize(reader);
         return {'type': 'PathCommand', 'paint': paint, 'path': path};
       case 'AddEmptyLayerCommand':
@@ -174,19 +190,19 @@ class LegacyCommandManagerModel {
         return {'type': 'ResetCommand'};
       case 'SprayCommand':
         final sprayedPoints = LegacyFloatArray.deserialize(reader).values;
-        final paint = LegacyPaint.deserialize(reader);
+        final paint = LegacyPaint.deserialize(reader, version: version);
         return {
           'type': 'SprayCommand',
           'sprayedPoints': sprayedPoints,
           'paint': paint,
         };
       case 'PointCommand':
-        final point = LegacyPoint.deserialize(reader);
-        final paint = LegacyPaint.deserialize(reader);
+        final point = LegacyPointF.deserialize(reader);
+        final paint = LegacyPaint.deserialize(reader, version: version);
         return {'type': 'PointCommand', 'point': point, 'paint': paint};
       case 'TextToolCommand':
         final text = LegacyStringArray.deserialize(reader).values;
-        final paint = LegacyPaint.deserialize(reader);
+        final paint = LegacyPaint.deserialize(reader, version: version);
         final offset = reader.readFloat();
         final width = reader.readFloat();
         final height = reader.readFloat();
@@ -257,12 +273,12 @@ class LegacyCommandManagerModel {
         }
         return {'type': 'LoadLayerListCommand', 'layers': layers};
       case 'GeometricFillCommand':
-        final shape = KryoClassRegistry.readClassAndObject(reader);
+        final shape = KryoClassRegistry.readClassAndObject(reader, version: version);
         final pointX = reader.readInt32();
         final pointY = reader.readInt32();
         final rect = LegacyRectF.deserialize(reader);
         final rotation = reader.readFloat() * math.pi / 180.0;
-        final paint = LegacyPaint.deserialize(reader);
+        final paint = LegacyPaint.deserialize(reader, version: version);
         return {
           'type': 'GeometricFillCommand',
           'shapeDrawable': shape,
@@ -275,7 +291,7 @@ class LegacyCommandManagerModel {
       case 'FillCommand':
         final tolerance = reader.readFloat();
         final pixel = LegacyPoint.deserialize(reader);
-        final paint = LegacyPaint.deserialize(reader);
+        final paint = LegacyPaint.deserialize(reader, version: version);
         return {
           'type': 'FillCommand',
           'colorTolerance': tolerance,
@@ -304,10 +320,17 @@ class LegacyCommandManagerModel {
           try {
             final String? cmdClassName = KryoClassRegistry.readClassName(reader);
             if (cmdClassName != null && !cmdClassName.startsWith('UnknownCommand_')) {
-              commands.add(_deserializeCommand(cmdClassName, reader, (isTr) {
-                childTruncated = isTr;
-                if (onTruncated != null) onTruncated(true);
-              }));
+              commands.add(
+                _deserializeCommand(
+                  cmdClassName,
+                  reader,
+                  onTruncated: (isTr) {
+                    childTruncated = isTr;
+                    if (onTruncated != null) onTruncated(true);
+                  },
+                  version: version,
+                ),
+              );
             } else {
               childTruncated = true;
               if (onTruncated != null) onTruncated(true);

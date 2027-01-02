@@ -223,9 +223,9 @@ class IOHandler {
           await canvasStateNotifier.resetCanvasWithNewCommands(commands);
         } else {
           await canvasStateNotifier.resetCanvasWithNewCommands([]);
-          ref.read(workspaceStateProvider.notifier).updateProject();
-          ref.read(workspaceStateProvider.notifier).markUnsavedChanges();
         }
+        ref.read(workspaceStateProvider.notifier).updateProject();
+        ref.read(workspaceStateProvider.notifier).markUnsavedChanges();
         ref.read(appBarProvider.notifier).update();
 
         return true;

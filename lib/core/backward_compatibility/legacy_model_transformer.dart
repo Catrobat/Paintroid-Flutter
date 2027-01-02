@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:image/image.dart' as img;
 
 import 'package:paintroid/core/commands/command_implementation/command.dart';
 import 'package:paintroid/core/commands/command_implementation/graphic/clipboard_command.dart';
@@ -60,7 +61,7 @@ class LegacyModelTransformer {
 
     final List<Command> commands = [];
 
-    void processCommand(dynamic legacyCmd) {
+    void processCommand(dynamic legacyCmd, {bool isInitial = false}) {
       if (legacyCmd is! Map) {
         return;
       }
@@ -70,7 +71,7 @@ class LegacyModelTransformer {
         case 'CompositeCommand':
           final subCmds = legacyCmd['commands'] as List<dynamic>;
           for (final subCmd in subCmds) {
-            processCommand(subCmd);
+            processCommand(subCmd, isInitial: isInitial);
           }
           break;
         case 'PathCommand':
@@ -258,11 +259,17 @@ class LegacyModelTransformer {
                 rotation,
                 center,
                 style,
-                boxWidth,
-                boxHeight,
+                boxWidth / 2,
+                boxHeight / 2,
               ),
             );
           } else {
+            hasUnsupportedCommands = true;
+          }
+          break;
+
+        case 'AddEmptyLayerCommand':
+          if (!isInitial) {
             hasUnsupportedCommands = true;
           }
           break;
@@ -299,7 +306,6 @@ class LegacyModelTransformer {
         case 'SmudgePathCommand':
         case 'FillCommand':
         case 'ClippingCommand':
-        case 'AddEmptyLayerCommand':
         case 'SelectLayerCommand':
         case 'RemoveLayerCommand':
         case 'MergeLayersCommand':
@@ -347,6 +353,7 @@ class LegacyModelTransformer {
               (p) => Offset(p.dx, currentH - p.dy),
               swapSize: false,
               mapAngle: (a) => -a,
+              flipDirection: img.Flip.vertical,
             );
           } else if (flipDirection == 1) {
             _transformAccumulatedCommands(
@@ -354,6 +361,7 @@ class LegacyModelTransformer {
               (p) => Offset(currentW - p.dx, p.dy),
               swapSize: false,
               mapAngle: (a) => -a,
+              flipDirection: img.Flip.horizontal,
             );
           }
           break;
@@ -380,11 +388,17 @@ class LegacyModelTransformer {
           final double scaleX = width > 0 ? newWidth / width : 1.0;
           final double scaleY = height > 0 ? newHeight / height : 1.0;
 
+          final bool isUniformScale = (scaleX - scaleY).abs() < 0.001;
+          if (!isUniformScale && commands.any((cmd) => cmd is ClipboardCommand)) {
+            hasUnsupportedCommands = true;
+          }
+
           _transformAccumulatedCommands(
             commands,
             (p) => Offset(p.dx * scaleX, p.dy * scaleY),
             swapSize: false,
             mapAngle: (a) => a,
+            mapScale: isUniformScale ? (s) => s * scaleX : null,
           );
           width = newWidth;
           height = newHeight;
@@ -407,9 +421,9 @@ class LegacyModelTransformer {
 
     // 2. Map all native commands
     if (initial != null) {
-      processCommand(initial);
+      processCommand(initial, isInitial: true);
     }
-    for (final legacyCmd in model.commands) {
+    for (final legacyCmd in model.commands.reversed) {
       processCommand(legacyCmd);
     }
 
@@ -563,6 +577,8 @@ class LegacyModelTransformer {
     Offset Function(Offset) mapOffset, {
     required bool swapSize,
     required double Function(double) mapAngle,
+    double Function(double)? mapScale,
+    img.Flip? flipDirection,
   }) {
     for (int i = 0; i < commands.length; i++) {
       final cmd = commands[i];
@@ -589,11 +605,21 @@ class LegacyModelTransformer {
           version: cmd.version,
         );
       } else if (cmd is ClipboardCommand) {
+        Uint8List newBytes = cmd.imageData;
+        if (flipDirection != null && cmd.imageData.isNotEmpty) {
+          try {
+            final decoded = img.decodeImage(cmd.imageData);
+            if (decoded != null) {
+              final flipped = img.flip(decoded, flipDirection);
+              newBytes = Uint8List.fromList(img.encodePng(flipped));
+            }
+          } catch (_) {}
+        }
         commands[i] = ClipboardCommand(
           cmd.paint,
-          cmd.imageData,
+          newBytes,
           mapOffset(cmd.offset),
-          cmd.scale,
+          mapScale != null ? mapScale(cmd.scale) : cmd.scale,
           mapAngle(cmd.rotation),
           version: cmd.version,
         );
