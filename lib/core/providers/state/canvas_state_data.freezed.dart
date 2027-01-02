@@ -18,6 +18,7 @@ final _privateConstructorUsedError = UnsupportedError(
 mixin _$CanvasStateData {
   ui.Image? get backgroundImage => throw _privateConstructorUsedError;
   ui.Image? get cachedImage => throw _privateConstructorUsedError;
+  Uint8List? get snapshotRgbaBytes => throw _privateConstructorUsedError;
   ui.Size get size => throw _privateConstructorUsedError;
   CommandManager get commandManager => throw _privateConstructorUsedError;
   GraphicFactory get graphicFactory => throw _privateConstructorUsedError;
@@ -38,6 +39,7 @@ abstract class $CanvasStateDataCopyWith<$Res> {
   $Res call(
       {ui.Image? backgroundImage,
       ui.Image? cachedImage,
+      Uint8List? snapshotRgbaBytes,
       ui.Size size,
       CommandManager commandManager,
       GraphicFactory graphicFactory,
@@ -60,6 +62,7 @@ class _$CanvasStateDataCopyWithImpl<$Res, $Val extends CanvasStateData>
   $Res call({
     Object? backgroundImage = freezed,
     Object? cachedImage = freezed,
+    Object? snapshotRgbaBytes = freezed,
     Object? size = null,
     Object? commandManager = null,
     Object? graphicFactory = null,
@@ -75,6 +78,10 @@ class _$CanvasStateDataCopyWithImpl<$Res, $Val extends CanvasStateData>
           ? _value.cachedImage
           : cachedImage // ignore: cast_nullable_to_non_nullable
               as ui.Image?,
+      snapshotRgbaBytes: freezed == snapshotRgbaBytes
+          ? _value.snapshotRgbaBytes
+          : snapshotRgbaBytes // ignore: cast_nullable_to_non_nullable
+              as Uint8List?,
       size: null == size
           ? _value.size
           : size // ignore: cast_nullable_to_non_nullable
@@ -110,6 +117,7 @@ abstract class _$$CanvasStateDataImplCopyWith<$Res>
   $Res call(
       {ui.Image? backgroundImage,
       ui.Image? cachedImage,
+      Uint8List? snapshotRgbaBytes,
       ui.Size size,
       CommandManager commandManager,
       GraphicFactory graphicFactory,
@@ -130,6 +138,7 @@ class __$$CanvasStateDataImplCopyWithImpl<$Res>
   $Res call({
     Object? backgroundImage = freezed,
     Object? cachedImage = freezed,
+    Object? snapshotRgbaBytes = freezed,
     Object? size = null,
     Object? commandManager = null,
     Object? graphicFactory = null,
@@ -145,6 +154,10 @@ class __$$CanvasStateDataImplCopyWithImpl<$Res>
           ? _value.cachedImage
           : cachedImage // ignore: cast_nullable_to_non_nullable
               as ui.Image?,
+      snapshotRgbaBytes: freezed == snapshotRgbaBytes
+          ? _value.snapshotRgbaBytes
+          : snapshotRgbaBytes // ignore: cast_nullable_to_non_nullable
+              as Uint8List?,
       size: null == size
           ? _value.size
           : size // ignore: cast_nullable_to_non_nullable
@@ -175,6 +188,7 @@ class _$CanvasStateDataImpl implements _CanvasStateData {
   const _$CanvasStateDataImpl(
       {this.backgroundImage,
       this.cachedImage,
+      this.snapshotRgbaBytes,
       required this.size,
       required this.commandManager,
       required this.graphicFactory,
@@ -185,6 +199,8 @@ class _$CanvasStateDataImpl implements _CanvasStateData {
   final ui.Image? backgroundImage;
   @override
   final ui.Image? cachedImage;
+  @override
+  final Uint8List? snapshotRgbaBytes;
   @override
   final ui.Size size;
   @override
@@ -200,7 +216,7 @@ class _$CanvasStateDataImpl implements _CanvasStateData {
 
   @override
   String toString() {
-    return 'CanvasStateData(backgroundImage: $backgroundImage, cachedImage: $cachedImage, size: $size, commandManager: $commandManager, graphicFactory: $graphicFactory, isCachingCommand: $isCachingCommand, resetViewSignal: $resetViewSignal)';
+    return 'CanvasStateData(backgroundImage: $backgroundImage, cachedImage: $cachedImage, snapshotRgbaBytes: $snapshotRgbaBytes, size: $size, commandManager: $commandManager, graphicFactory: $graphicFactory, isCachingCommand: $isCachingCommand, resetViewSignal: $resetViewSignal)';
   }
 
   @override
@@ -212,6 +228,8 @@ class _$CanvasStateDataImpl implements _CanvasStateData {
                 other.backgroundImage == backgroundImage) &&
             (identical(other.cachedImage, cachedImage) ||
                 other.cachedImage == cachedImage) &&
+            const DeepCollectionEquality()
+                .equals(other.snapshotRgbaBytes, snapshotRgbaBytes) &&
             (identical(other.size, size) || other.size == size) &&
             (identical(other.commandManager, commandManager) ||
                 other.commandManager == commandManager) &&
@@ -224,8 +242,16 @@ class _$CanvasStateDataImpl implements _CanvasStateData {
   }
 
   @override
-  int get hashCode => Object.hash(runtimeType, backgroundImage, cachedImage,
-      size, commandManager, graphicFactory, isCachingCommand, resetViewSignal);
+  int get hashCode => Object.hash(
+      runtimeType,
+      backgroundImage,
+      cachedImage,
+      const DeepCollectionEquality().hash(snapshotRgbaBytes),
+      size,
+      commandManager,
+      graphicFactory,
+      isCachingCommand,
+      resetViewSignal);
 
   @JsonKey(ignore: true)
   @override
@@ -239,6 +265,7 @@ abstract class _CanvasStateData implements CanvasStateData {
   const factory _CanvasStateData(
       {final ui.Image? backgroundImage,
       final ui.Image? cachedImage,
+      final Uint8List? snapshotRgbaBytes,
       required final ui.Size size,
       required final CommandManager commandManager,
       required final GraphicFactory graphicFactory,
@@ -249,6 +276,8 @@ abstract class _CanvasStateData implements CanvasStateData {
   ui.Image? get backgroundImage;
   @override
   ui.Image? get cachedImage;
+  @override
+  Uint8List? get snapshotRgbaBytes;
   @override
   ui.Size get size;
   @override

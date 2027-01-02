@@ -26,6 +26,8 @@ abstract class IVersionStrategy {
   int getDeleteRegionCommandVersion();
 
   int getColorChangedCommandVersion();
+
+  int getSmudgeCommandVersion();
 }
 
 class ProductionVersionStrategy implements IVersionStrategy {
@@ -74,6 +76,9 @@ class ProductionVersionStrategy implements IVersionStrategy {
   @override
   int getColorChangedCommandVersion() =>
       SerializerVersion.COLOR_CHANGED_COMMAND_VERSION;
+
+  @override
+  int getSmudgeCommandVersion() => SerializerVersion.SMUDGE_COMMAND_VERSION;
 }
 
 class VersionStrategyManager {

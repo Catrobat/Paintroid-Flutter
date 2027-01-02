@@ -14,6 +14,7 @@ import 'package:paintroid/core/commands/command_implementation/graphic/shape/squ
 import 'package:paintroid/core/commands/command_implementation/graphic/shape/star_shape_command.dart';
 import 'package:paintroid/core/commands/command_implementation/graphic/spray_command.dart';
 import 'package:paintroid/core/commands/command_implementation/graphic/color_changed_command.dart';
+import 'package:paintroid/core/commands/command_implementation/graphic/smudge_command.dart';
 import 'package:paintroid/core/commands/path_with_action_history.dart';
 import 'package:paintroid/core/enums/shape_style.dart';
 
@@ -164,5 +165,30 @@ class CommandFactory {
         oldColor: oldColor,
         newColor: newColor,
         paint: paint,
+      );
+
+  SmudgeCommand createSmudgeCommand(
+    Paint paint,
+    Uint8List imageData,
+    List<ui.Offset> points,
+    double maxPressure,
+    double maxSize,
+    double minSize,
+    double canvasWidth,
+    double canvasHeight, {
+    ui.Image? runtimeImage,
+    ui.Picture? runtimePicture,
+  }) =>
+      SmudgeCommand(
+        paint,
+        imageData,
+        points,
+        maxPressure,
+        maxSize,
+        minSize,
+        canvasWidth,
+        canvasHeight,
+        runtimeImage: runtimeImage,
+        runtimePicture: runtimePicture,
       );
 }

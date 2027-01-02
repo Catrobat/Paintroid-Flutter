@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -13,6 +14,7 @@ class CanvasStateData with _$CanvasStateData {
   const factory CanvasStateData({
     ui.Image? backgroundImage,
     ui.Image? cachedImage,
+    Uint8List? snapshotRgbaBytes,
     required Size size,
     required CommandManager commandManager,
     required GraphicFactory graphicFactory,
