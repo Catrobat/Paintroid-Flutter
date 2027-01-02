@@ -102,6 +102,9 @@ class IOHandler {
         await db.projectDAO.insertProject(projectNew);
       } else {
         project.lastModified = DateTime.now();
+        // The paths differ if the project was renamed without its files.
+        project.path = savedProject.path;
+        project.imagePreviewPath = imagePreview ?? project.imagePreviewPath;
         await db.projectDAO.insertProject(project);
       }
 

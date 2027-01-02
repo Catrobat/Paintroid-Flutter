@@ -5,7 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:paintroid/core/database/project_database.dart';
+import 'package:paintroid/core/enums/image_format.dart';
 import 'package:paintroid/core/models/database/project.dart';
+import 'package:paintroid/core/providers/object/file_service.dart';
 import 'package:paintroid/ui/shared/dialogs/delete_project_dialog.dart';
 import 'package:paintroid/ui/shared/dialogs/project_details_dialog.dart';
 import 'package:paintroid/ui/shared/dialogs/rename_project_dialog.dart';
@@ -132,16 +134,13 @@ class _ProjectOverFlowMenuState extends ConsumerState<ProjectOverflowMenu> {
 
         Project? project =
             await database.projectDAO.getProjectByName(widget.project.name);
-        if (project?.name == name) return;
+        if (project == null || project.name == name) return;
 
         Project? existingProject =
             await database.projectDAO.getProjectByName(name);
 
         if (existingProject == null) {
-          project?.name = name;
-
-          await database.projectDAO.deleteProject(project?.id ?? -1);
-          await database.projectDAO.insertProject(project!);
+          if (!await _renameProjectAndFiles(project, name)) continue;
           ref.invalidate(ProjectDatabase.provider);
           break;
         }
@@ -150,6 +149,58 @@ class _ProjectOverFlowMenuState extends ConsumerState<ProjectOverflowMenu> {
       }
     } catch (err) {
       ToastUtils.showShortToast(message: err.toString());
+    }
+  }
+
+  /// Copies the files of [project] to the new [name], saves the project and
+  /// then deletes the old files. The old files stay if anything fails or if
+  /// another project uses them.
+  /// Returns [false] if the project file could not be copied.
+  Future<bool> _renameProjectAndFiles(Project project, String name) async {
+    final fileService = ref.read(IFileService.provider);
+    final oldPaths = _pathsOf(project);
+    final otherPaths = (await database.projectDAO.getProjects())
+        .where((other) => other.id != project.id)
+        .expand(_pathsOf)
+        .toList();
+
+    final projectFile = await fileService.copyInApplicationDirectory(
+        project.path, '$name.${ImageFormat.catrobatImage.extension}');
+    if (projectFile.isErr()) {
+      ToastUtils.showShortToast(message: projectFile.unwrapErr().message);
+      return false;
+    }
+    project.name = name;
+    project.path = projectFile.unwrap().path;
+
+    final oldPreviewPath = project.imagePreviewPath;
+    if (oldPreviewPath != null) {
+      // Without a preview the project still works, and saving creates a new one.
+      project.imagePreviewPath =
+          (await fileService.copyInApplicationDirectory(oldPreviewPath, name))
+              .when(ok: (file) => file.path, err: (_) => null);
+    }
+
+    final newPaths = _pathsOf(project);
+    try {
+      await database.projectDAO.insertProject(project);
+    } catch (_) {
+      await _deleteUnused(
+          fileService, newPaths, [...otherPaths, ...oldPaths]);
+      rethrow;
+    }
+    await _deleteUnused(
+        fileService, oldPaths, [...otherPaths, ...newPaths]);
+    return true;
+  }
+
+  List<String> _pathsOf(Project project) =>
+      [project.path, project.imagePreviewPath].nonNulls.toList();
+
+  Future<void> _deleteUnused(IFileService fileService, List<String> paths,
+      List<String> usedPaths) async {
+    for (final path in paths) {
+      await fileService.deleteFileIfUnused(path, usedPaths);
     }
   }
 }

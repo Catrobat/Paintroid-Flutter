@@ -27,6 +27,14 @@ abstract class IFileService {
 
   Future<Result<FileSystemEntity, Failure>> deleteFileInApplicationDirectory(
       String fileName);
+
+  /// Copies the file at [path] to [newFileName] in the application directory.
+  /// Fails if another file already has that name.
+  Future<Result<File, Failure>> copyInApplicationDirectory(
+      String path, String newFileName);
+
+  /// Deletes the file at [path], unless it is one of the [usedPaths].
+  Future<void> deleteFileIfUnused(String path, Iterable<String> usedPaths);
 }
 
 class FileService with LoggableMixin implements IFileService {
@@ -87,6 +95,51 @@ class FileService with LoggableMixin implements IFileService {
       return const Result.err(SaveImageFailure.deletionFailed);
     }
   }
+
+  @override
+  Future<Result<File, Failure>> copyInApplicationDirectory(
+      String path, String newFileName) async {
+    try {
+      final file = File(path);
+      final newFile = File('${await _localPath}/$newFileName');
+      if (await newFile.exists()) {
+        // On some file systems, "Cat" and "cat" are the same file.
+        if (!await _isSameFile(path, newFile.path)) {
+          return const Result.err(SaveImageFailure.fileAlreadyExists);
+        }
+        return Result.ok(await file.rename(newFile.path));
+      }
+      await newFile.parent.create(recursive: true);
+      try {
+        return Result.ok(await file.copy(newFile.path));
+      } catch (_) {
+        if (await newFile.exists()) await newFile.delete();
+        rethrow;
+      }
+    } catch (err, stacktrace) {
+      logger.severe('Could not copy file', err, stacktrace);
+      return const Result.err(SaveImageFailure.renamingFailed);
+    }
+  }
+
+  @override
+  Future<void> deleteFileIfUnused(
+      String path, Iterable<String> usedPaths) async {
+    try {
+      for (final usedPath in usedPaths) {
+        if (await _isSameFile(path, usedPath)) return;
+      }
+      await File(path).delete();
+    } catch (err, stacktrace) {
+      logger.severe('Could not delete file', err, stacktrace);
+    }
+  }
+
+  Future<bool> _isSameFile(String path, String otherPath) async =>
+      path == otherPath ||
+      await File(path).exists() &&
+          await File(otherPath).exists() &&
+          await FileSystemEntity.identical(path, otherPath);
 
   @override
   Future<Result<File, Failure>> saveToApplicationDirectory(

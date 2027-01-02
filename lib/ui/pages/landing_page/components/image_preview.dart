@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 
 import 'package:paintroid/core/models/database/project.dart';
 import 'package:paintroid/core/providers/object/image_service.dart';
-import 'package:paintroid/ui/utils/toast_utils.dart';
 
 class ImagePreview extends StatelessWidget {
   final Project? project;
@@ -25,10 +24,7 @@ class ImagePreview extends StatelessWidget {
   Uint8List? _getProjectPreview(String? path) =>
       imageService.getProjectPreview(path).when(
             ok: (preview) => preview,
-            err: (failure) {
-              ToastUtils.showShortToast(message: failure.message);
-              return null;
-            },
+            err: (_) => null,
           );
 
   @override
