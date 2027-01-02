@@ -424,6 +424,33 @@ class MockIFileService extends _i1.Mock implements _i12.IFileService {
               ),
             )),
           ) as _i3.Future<_i5.Result<_i13.FileSystemEntity, _i10.Failure>>);
+
+  @override
+  _i3.Future<_i5.Result<_i13.File, _i10.Failure>>
+      renameFileInApplicationDirectory(
+    String? path,
+    String? newFileName,
+  ) =>
+          (super.noSuchMethod(
+            Invocation.method(
+              #renameFileInApplicationDirectory,
+              [
+                path,
+                newFileName,
+              ],
+            ),
+            returnValue: _i3.Future<_i5.Result<_i13.File, _i10.Failure>>.value(
+                _FakeResult_3<_i13.File, _i10.Failure>(
+              this,
+              Invocation.method(
+                #renameFileInApplicationDirectory,
+                [
+                  path,
+                  newFileName,
+                ],
+              ),
+            )),
+          ) as _i3.Future<_i5.Result<_i13.File, _i10.Failure>>);
 }
 
 /// A class which mocks [IDeviceService].

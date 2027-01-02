@@ -27,6 +27,11 @@ abstract class IFileService {
 
   Future<Result<FileSystemEntity, Failure>> deleteFileInApplicationDirectory(
       String fileName);
+
+  /// Moves the file at [path] to [newFileName] in the application directory.
+  /// Fails if another file already has that name.
+  Future<Result<File, Failure>> renameFileInApplicationDirectory(
+      String path, String newFileName);
 }
 
 class FileService with LoggableMixin implements IFileService {
@@ -85,6 +90,24 @@ class FileService with LoggableMixin implements IFileService {
     } catch (err, stacktrace) {
       logger.severe('Could not delete file', err, stacktrace);
       return const Result.err(SaveImageFailure.deletionFailed);
+    }
+  }
+
+  @override
+  Future<Result<File, Failure>> renameFileInApplicationDirectory(
+      String path, String newFileName) async {
+    try {
+      final newFile = File('${await _localPath}/$newFileName');
+      // On iOS, "Cat" and "cat" can be the same file.
+      if (await newFile.exists() &&
+          !await FileSystemEntity.identical(path, newFile.path)) {
+        return const Result.err(SaveImageFailure.fileAlreadyExists);
+      }
+      await newFile.parent.create(recursive: true);
+      return Result.ok(await File(path).rename(newFile.path));
+    } catch (err, stacktrace) {
+      logger.severe('Could not rename file', err, stacktrace);
+      return const Result.err(SaveImageFailure.renamingFailed);
     }
   }
 

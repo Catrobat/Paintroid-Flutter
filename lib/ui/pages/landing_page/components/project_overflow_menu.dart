@@ -5,7 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:paintroid/core/database/project_database.dart';
+import 'package:paintroid/core/enums/image_format.dart';
 import 'package:paintroid/core/models/database/project.dart';
+import 'package:paintroid/core/providers/object/file_service.dart';
 import 'package:paintroid/ui/shared/dialogs/delete_project_dialog.dart';
 import 'package:paintroid/ui/shared/dialogs/project_details_dialog.dart';
 import 'package:paintroid/ui/shared/dialogs/rename_project_dialog.dart';
@@ -132,16 +134,22 @@ class _ProjectOverFlowMenuState extends ConsumerState<ProjectOverflowMenu> {
 
         Project? project =
             await database.projectDAO.getProjectByName(widget.project.name);
-        if (project?.name == name) return;
+        if (project == null || project.name == name) return;
 
         Project? existingProject =
             await database.projectDAO.getProjectByName(name);
 
         if (existingProject == null) {
-          project?.name = name;
+          final oldName = project.name;
+          if (!await _renameFiles(project, name)) continue;
 
-          await database.projectDAO.deleteProject(project?.id ?? -1);
-          await database.projectDAO.insertProject(project!);
+          project.name = name;
+          try {
+            await database.projectDAO.insertProject(project);
+          } catch (_) {
+            await _renameFiles(project, oldName);
+            rethrow;
+          }
           ref.invalidate(ProjectDatabase.provider);
           break;
         }
@@ -151,5 +159,31 @@ class _ProjectOverFlowMenuState extends ConsumerState<ProjectOverflowMenu> {
     } catch (err) {
       ToastUtils.showShortToast(message: err.toString());
     }
+  }
+
+  /// Renames the files of [project] and updates its paths.
+  /// Returns [false] if the project file could not be renamed.
+  Future<bool> _renameFiles(Project project, String name) async {
+    final fileService = ref.read(IFileService.provider);
+    final projectFile = await fileService.renameFileInApplicationDirectory(
+        project.path, '$name.${ImageFormat.catrobatImage.extension}');
+    return projectFile.when(
+      ok: (file) async {
+        project.path = file.path;
+        final previewPath = project.imagePreviewPath;
+        if (previewPath != null) {
+          // If this fails, the project keeps its old preview file.
+          final previewFile = await fileService
+              .renameFileInApplicationDirectory(previewPath, name);
+          project.imagePreviewPath =
+              previewFile.when(ok: (file) => file.path, err: (_) => previewPath);
+        }
+        return true;
+      },
+      err: (failure) async {
+        ToastUtils.showShortToast(message: failure.message);
+        return false;
+      },
+    );
   }
 }
