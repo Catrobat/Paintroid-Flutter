@@ -83,7 +83,7 @@ void main() async {
     expect(fileExists, true);
   });
 
-  group('Rename file in Application directory', () {
+  group('Copy and delete files in Application directory', () {
     late Directory directory;
 
     setUp(() {
@@ -101,19 +101,19 @@ void main() async {
     test('Should move the content to the new name', () async {
       final cat = File('${directory.path}/cat')..writeAsStringSync('cat');
 
-      final result = await sut.renameFileInApplicationDirectory(cat.path, 'dog');
+      final result = await sut.copyInApplicationDirectory(cat.path, 'dog');
 
       final dog = result.unwrapOrElse((failure) => fail(failure.message));
       expect(dog.path, '${directory.path}/dog');
       expect(dog.readAsStringSync(), 'cat');
-      expect(cat.existsSync(), false);
+      expect(cat.readAsStringSync(), 'cat');
     });
 
     test('Should not replace another file', () async {
       final cat = File('${directory.path}/cat')..writeAsStringSync('cat');
       final dog = File('${directory.path}/dog')..writeAsStringSync('dog');
 
-      final result = await sut.renameFileInApplicationDirectory(cat.path, 'dog');
+      final result = await sut.copyInApplicationDirectory(cat.path, 'dog');
 
       expect(result.unwrapErr(), SaveImageFailure.fileAlreadyExists);
       expect(cat.readAsStringSync(), 'cat');
@@ -123,7 +123,7 @@ void main() async {
     test('Should allow changing only upper and lower case', () async {
       final cat = File('${directory.path}/cat')..writeAsStringSync('cat');
 
-      final result = await sut.renameFileInApplicationDirectory(cat.path, 'Cat');
+      final result = await sut.copyInApplicationDirectory(cat.path, 'Cat');
 
       expect(result.isOk(), true);
       final name = directory.listSync().single.uri.pathSegments.last;
@@ -131,10 +131,37 @@ void main() async {
     });
 
     test('Should return a failure when the file is missing', () async {
-      final result = await sut.renameFileInApplicationDirectory(
+      final result = await sut.copyInApplicationDirectory(
           '${directory.path}/cat', 'dog');
 
       expect(result.unwrapErr(), SaveImageFailure.renamingFailed);
+    });
+
+    test('Should delete a file that is not used', () async {
+      final cat = File('${directory.path}/cat')..writeAsStringSync('cat');
+      final dog = File('${directory.path}/dog')..writeAsStringSync('dog');
+
+      await sut.deleteFileIfUnused(cat.path, [dog.path]);
+
+      expect(cat.existsSync(), false);
+      expect(dog.existsSync(), true);
+    });
+
+    test('Should keep a file that is used', () async {
+      final cat = File('${directory.path}/cat')..writeAsStringSync('cat');
+
+      await sut.deleteFileIfUnused(cat.path, ['${directory.path}/x', cat.path]);
+
+      expect(cat.existsSync(), true);
+    });
+
+    test('Should keep a file that is used under another path', () async {
+      final cat = File('${directory.path}/cat')..writeAsStringSync('cat');
+      final link = Link('${directory.path}/link')..createSync(directory.path);
+
+      await sut.deleteFileIfUnused(cat.path, ['${link.path}/cat']);
+
+      expect(cat.existsSync(), true);
     });
   });
 }

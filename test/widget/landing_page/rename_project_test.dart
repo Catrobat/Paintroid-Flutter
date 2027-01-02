@@ -70,6 +70,7 @@ void main() {
     when(database.projectDAO).thenReturn(dao);
     when(dao.getProjectByName('cat')).thenAnswer((_) async => project);
     when(dao.getProjectByName('dog')).thenAnswer((_) async => null);
+    when(dao.getProjects()).thenAnswer((_) async => [project]);
     when(dao.insertProject(any)).thenAnswer((_) async => 1);
     final image = await createTestImage(width: 1, height: 1);
     overrides = [
@@ -86,9 +87,18 @@ void main() {
   Future<void> waitUntilToastIsGone(WidgetTester tester) =>
       tester.pumpAndSettle(const Duration(seconds: 2));
 
-  void whenFileIsRenamed(String from, String newName, String to) {
-    when(fileService.renameFileInApplicationDirectory(from, newName))
+  void whenFileIsCopied(String from, String newName, String to) {
+    when(fileService.copyInApplicationDirectory(from, newName))
         .thenAnswer((_) async => Result.ok(File(to)));
+  }
+
+  void expectDeleted(List<String> paths, {required List<String> kept}) {
+    final captured =
+        verify(fileService.deleteFileIfUnused(captureAny, captureAny)).captured;
+    expect([for (var i = 0; i < captured.length; i += 2) captured[i]], paths);
+    for (var i = 1; i < captured.length; i += 2) {
+      expect(captured[i], unorderedEquals(kept));
+    }
   }
 
   Future<void> pumpApp(WidgetTester tester, Widget child) async {
@@ -126,8 +136,8 @@ void main() {
 
   testWidgets('Should rename the files together with the project',
       (tester) async {
-    whenFileIsRenamed(oldPath, 'dog.catrobat-image', newPath);
-    whenFileIsRenamed(oldPreviewPath, 'dog', newPreviewPath);
+    whenFileIsCopied(oldPath, 'dog.catrobat-image', newPath);
+    whenFileIsCopied(oldPreviewPath, 'dog', newPreviewPath);
 
     await renameToDog(tester);
 
@@ -137,11 +147,12 @@ void main() {
     expect(saved.path, newPath);
     expect(saved.imagePreviewPath, newPreviewPath);
     expect(find.byType(GenericDialog), findsNothing);
+    expectDeleted([oldPath, oldPreviewPath], kept: [newPath, newPreviewPath]);
   });
 
   testWidgets('Should not change the project when its file cannot be renamed',
       (tester) async {
-    when(fileService.renameFileInApplicationDirectory(any, any)).thenAnswer(
+    when(fileService.copyInApplicationDirectory(any, any)).thenAnswer(
         (_) async => const Result.err(SaveImageFailure.fileAlreadyExists));
 
     await renameToDog(tester);
@@ -150,25 +161,59 @@ void main() {
     verifyNever(dao.deleteProject(any));
     expect(project.name, 'cat');
     expect(project.path, oldPath);
+    verifyNever(fileService.deleteFileIfUnused(any, any));
     expect(find.text(SaveImageFailure.fileAlreadyExists.message), findsOneWidget);
     expect(find.byType(GenericDialog), findsOneWidget);
     await waitUntilToastIsGone(tester);
   });
 
-  testWidgets('Should move the files back when the database fails',
+  testWidgets('Should keep the old files when the database fails',
       (tester) async {
-    whenFileIsRenamed(oldPath, 'dog.catrobat-image', newPath);
-    whenFileIsRenamed(oldPreviewPath, 'dog', newPreviewPath);
-    whenFileIsRenamed(newPath, 'cat.catrobat-image', oldPath);
-    whenFileIsRenamed(newPreviewPath, 'cat', oldPreviewPath);
+    whenFileIsCopied(oldPath, 'dog.catrobat-image', newPath);
+    whenFileIsCopied(oldPreviewPath, 'dog', newPreviewPath);
     when(dao.insertProject(any)).thenThrow(Exception('Database error'));
 
     await renameToDog(tester);
 
-    verify(fileService.renameFileInApplicationDirectory(
-        newPath, 'cat.catrobat-image'));
-    verify(fileService.renameFileInApplicationDirectory(newPreviewPath, 'cat'));
+    expectDeleted([newPath, newPreviewPath], kept: [oldPath, oldPreviewPath]);
     await waitUntilToastIsGone(tester);
+  });
+
+  testWidgets('Should keep the files that another project uses',
+      (tester) async {
+    // Left by an older version: another project has the same files.
+    final other = Project(
+      id: 2,
+      name: 'bird',
+      path: oldPath,
+      imagePreviewPath: oldPreviewPath,
+      lastModified: DateTime(2027),
+      creationDate: DateTime(2027),
+    );
+    when(dao.getProjects()).thenAnswer((_) async => [project, other]);
+    whenFileIsCopied(oldPath, 'dog.catrobat-image', newPath);
+    whenFileIsCopied(oldPreviewPath, 'dog', newPreviewPath);
+
+    await renameToDog(tester);
+
+    verify(dao.insertProject(any));
+    expectDeleted([oldPath, oldPreviewPath],
+        kept: [oldPath, oldPreviewPath, newPath, newPreviewPath]);
+  });
+
+  testWidgets('Should not keep the old preview when it cannot be copied',
+      (tester) async {
+    whenFileIsCopied(oldPath, 'dog.catrobat-image', newPath);
+    when(fileService.copyInApplicationDirectory(oldPreviewPath, 'dog'))
+        .thenAnswer(
+            (_) async => const Result.err(SaveImageFailure.fileAlreadyExists));
+
+    await renameToDog(tester);
+
+    final saved = verify(dao.insertProject(captureAny)).captured.single;
+    expect(saved.path, newPath);
+    expect(saved.imagePreviewPath, null);
+    expectDeleted([oldPath, oldPreviewPath], kept: [newPath]);
   });
 
   testWidgets('Should leave the preview empty while its file is being renamed',

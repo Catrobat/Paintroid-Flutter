@@ -303,31 +303,47 @@ class MockIFileService extends _i1.Mock implements _i9.IFileService {
           ) as _i4.Future<_i2.Result<_i10.FileSystemEntity, _i6.Failure>>);
 
   @override
-  _i4.Future<_i2.Result<_i10.File, _i6.Failure>>
-      renameFileInApplicationDirectory(
+  _i4.Future<_i2.Result<_i10.File, _i6.Failure>> copyInApplicationDirectory(
     String? path,
     String? newFileName,
   ) =>
-          (super.noSuchMethod(
-            Invocation.method(
-              #renameFileInApplicationDirectory,
-              [
-                path,
-                newFileName,
-              ],
-            ),
-            returnValue: _i4.Future<_i2.Result<_i10.File, _i6.Failure>>.value(
-                _FakeResult_0<_i10.File, _i6.Failure>(
-              this,
-              Invocation.method(
-                #renameFileInApplicationDirectory,
-                [
-                  path,
-                  newFileName,
-                ],
-              ),
-            )),
-          ) as _i4.Future<_i2.Result<_i10.File, _i6.Failure>>);
+      (super.noSuchMethod(
+        Invocation.method(
+          #copyInApplicationDirectory,
+          [
+            path,
+            newFileName,
+          ],
+        ),
+        returnValue: _i4.Future<_i2.Result<_i10.File, _i6.Failure>>.value(
+            _FakeResult_0<_i10.File, _i6.Failure>(
+          this,
+          Invocation.method(
+            #copyInApplicationDirectory,
+            [
+              path,
+              newFileName,
+            ],
+          ),
+        )),
+      ) as _i4.Future<_i2.Result<_i10.File, _i6.Failure>>);
+
+  @override
+  _i4.Future<void> deleteFileIfUnused(
+    String? path,
+    Iterable<String>? usedPaths,
+  ) =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #deleteFileIfUnused,
+          [
+            path,
+            usedPaths,
+          ],
+        ),
+        returnValue: _i4.Future<void>.value(),
+        returnValueForMissingStub: _i4.Future<void>.value(),
+      ) as _i4.Future<void>);
 }
 
 /// A class which mocks [IPermissionService].

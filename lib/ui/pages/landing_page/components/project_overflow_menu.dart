@@ -140,16 +140,7 @@ class _ProjectOverFlowMenuState extends ConsumerState<ProjectOverflowMenu> {
             await database.projectDAO.getProjectByName(name);
 
         if (existingProject == null) {
-          final oldName = project.name;
-          if (!await _renameFiles(project, name)) continue;
-
-          project.name = name;
-          try {
-            await database.projectDAO.insertProject(project);
-          } catch (_) {
-            await _renameFiles(project, oldName);
-            rethrow;
-          }
+          if (!await _renameProjectAndFiles(project, name)) continue;
           ref.invalidate(ProjectDatabase.provider);
           break;
         }
@@ -161,29 +152,55 @@ class _ProjectOverFlowMenuState extends ConsumerState<ProjectOverflowMenu> {
     }
   }
 
-  /// Renames the files of [project] and updates its paths.
-  /// Returns [false] if the project file could not be renamed.
-  Future<bool> _renameFiles(Project project, String name) async {
+  /// Copies the files of [project] to the new [name], saves the project and
+  /// then deletes the old files. The old files stay if anything fails or if
+  /// another project uses them.
+  /// Returns [false] if the project file could not be copied.
+  Future<bool> _renameProjectAndFiles(Project project, String name) async {
     final fileService = ref.read(IFileService.provider);
-    final projectFile = await fileService.renameFileInApplicationDirectory(
+    final oldPaths = _pathsOf(project);
+    final otherPaths = (await database.projectDAO.getProjects())
+        .where((other) => other.id != project.id)
+        .expand(_pathsOf)
+        .toList();
+
+    final projectFile = await fileService.copyInApplicationDirectory(
         project.path, '$name.${ImageFormat.catrobatImage.extension}');
-    return projectFile.when(
-      ok: (file) async {
-        project.path = file.path;
-        final previewPath = project.imagePreviewPath;
-        if (previewPath != null) {
-          // If this fails, the project keeps its old preview file.
-          final previewFile = await fileService
-              .renameFileInApplicationDirectory(previewPath, name);
-          project.imagePreviewPath =
-              previewFile.when(ok: (file) => file.path, err: (_) => previewPath);
-        }
-        return true;
-      },
-      err: (failure) async {
-        ToastUtils.showShortToast(message: failure.message);
-        return false;
-      },
-    );
+    if (projectFile.isErr()) {
+      ToastUtils.showShortToast(message: projectFile.unwrapErr().message);
+      return false;
+    }
+    project.name = name;
+    project.path = projectFile.unwrap().path;
+
+    final oldPreviewPath = project.imagePreviewPath;
+    if (oldPreviewPath != null) {
+      // Without a preview the project still works, and saving creates a new one.
+      project.imagePreviewPath =
+          (await fileService.copyInApplicationDirectory(oldPreviewPath, name))
+              .when(ok: (file) => file.path, err: (_) => null);
+    }
+
+    final newPaths = _pathsOf(project);
+    try {
+      await database.projectDAO.insertProject(project);
+    } catch (_) {
+      await _deleteUnused(
+          fileService, newPaths, [...otherPaths, ...oldPaths]);
+      rethrow;
+    }
+    await _deleteUnused(
+        fileService, oldPaths, [...otherPaths, ...newPaths]);
+    return true;
+  }
+
+  List<String> _pathsOf(Project project) =>
+      [project.path, project.imagePreviewPath].nonNulls.toList();
+
+  Future<void> _deleteUnused(IFileService fileService, List<String> paths,
+      List<String> usedPaths) async {
+    for (final path in paths) {
+      await fileService.deleteFileIfUnused(path, usedPaths);
+    }
   }
 }
